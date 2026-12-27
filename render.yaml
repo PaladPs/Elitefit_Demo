@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: elitefit-demo
+    runtime: docker
+    plan: free
+    envVars:
+      - key: AUTO_SEED_DEMO
+        value: "true"
+      - key: NODE_ENV
+        value: production
