@@ -1,22 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Printer, Save, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Printer, Save, ShieldAlert, Tag, X } from 'lucide-react';
 import { api } from '../api';
 import {
   CONTACT_PREF_OPTIONS,
+  CORPORATE_PLANS,
+  FREE_PT_MEMBER_OPTIONS,
+  FULL_ACCESS_PT_OPTIONS,
+  GYM_MONTHLY_RATES,
   PARQ_QUESTIONS,
   addMonthsIso,
   calcVat,
   formatBaht,
   formatThaiDate,
+  getMembershipInstallmentOptions,
+  planLabel,
   todayIso,
 } from '../types';
+import type { PlanCategory, UserRole } from '../types';
 import { SignaturePad } from './SignaturePad';
+import { ThaiDatePicker } from './ThaiDatePicker';
 
 interface Props {
+  role: UserRole;
   onSaved: (membershipId: number) => void;
 }
 
-export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
+export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
   const [memberCode, setMemberCode] = useState('');
   const [contractNo, setContractNo] = useState('');
   const [consultant, setConsultant] = useState('');
@@ -38,20 +47,22 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
   const [contactPrefs, setContactPrefs] = useState<string[]>(['mobile']);
 
   // Plan details
-  const [planCategory, setPlanCategory] = useState<
-    'gym_only' | 'gym_unlimited' | 'gym_pass' | 'corporate'
-  >('gym_only');
+  const [planCategory, setPlanCategory] = useState<PlanCategory>('gym_only');
   const [durationMonths, setDurationMonths] = useState<number>(3);
   const [passSessionsTotal, setPassSessionsTotal] = useState<number>(5);
-  const [corporateType, setCorporateType] = useState('');
+  const [fullAccessId, setFullAccessId] = useState<string>('3m');
+  const [corporatePlanId, setCorporatePlanId] = useState<string>('unnamed_10');
   const [corporateName, setCorporateName] = useState('');
+  const [freePtHours, setFreePtHours] = useState<number>(20);
+  const [pricePopupOpen, setPricePopupOpen] = useState(false);
 
-  // Fees & Dates
+  // Fees & Installments & Dates
   const [proratedFee, setProratedFee] = useState<string>('');
   const [monthlyFee, setMonthlyFee] = useState<string>('');
-  const [lumpSumFee, setLumpSumFee] = useState<string>('');
+  const [lumpSumFee, setLumpSumFee] = useState<string>('3570');
   const [healthCheckFee, setHealthCheckFee] = useState<string>('');
   const [priceIncludesVat, setPriceIncludesVat] = useState<boolean>(false);
+  const [installmentCount, setInstallmentCount] = useState<number>(1);
   const [paidOnContractDate, setPaidOnContractDate] = useState<string>('');
   const [installmentNote, setInstallmentNote] = useState('');
   const [startDate, setStartDate] = useState(todayIso());
@@ -87,6 +98,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
     membershipId: number;
     memberCode: string;
     contractNo: string;
+    approvalStatus: string;
   } | null>(null);
 
   useEffect(() => {
@@ -99,23 +111,90 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
       .catch(() => {});
   }, []);
 
+  // Auto-link official pricing whenever plan/duration changes
   useEffect(() => {
-    if (planCategory !== 'gym_pass' && startDate && durationMonths) {
-      setEndDate(addMonthsIso(startDate, durationMonths));
+    setPriceIncludesVat(false);
+    if (planCategory === 'gym_only' || planCategory === 'gym_unlimited') {
+      const rate = GYM_MONTHLY_RATES[planCategory][durationMonths] || 0;
+      const totalBeforeVat = rate * durationMonths;
+      setLumpSumFee(String(totalBeforeVat));
+      setMonthlyFee(String(rate));
+      if (startDate) setEndDate(addMonthsIso(startDate, durationMonths));
+    } else if (planCategory === 'full_access_plus_pt') {
+      const opt = FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId) || FULL_ACCESS_PT_OPTIONS[0];
+      setLumpSumFee(String(opt.priceBeforeVat));
+      setMonthlyFee('');
+      if (opt.months && startDate) {
+        setEndDate(addMonthsIso(startDate, opt.months));
+      }
+    } else if (planCategory === 'free_pt_member') {
+      const opt = FREE_PT_MEMBER_OPTIONS.find((o) => o.hours === freePtHours) || FREE_PT_MEMBER_OPTIONS[0];
+      setDurationMonths(opt.freeMonths);
+      setLumpSumFee('0');
+      setMonthlyFee('0');
+      setProratedFee('0');
+      setHealthCheckFee('0');
+      setInstallmentCount(1);
+      if (startDate) setEndDate(addMonthsIso(startDate, opt.freeMonths));
+    } else if (planCategory === 'corporate') {
+      const cp = CORPORATE_PLANS.find((c) => c.id === corporatePlanId) || CORPORATE_PLANS[0];
+      setDurationMonths(12);
+      setMonthlyFee(String(cp.monthlyRate));
+      setLumpSumFee(String(cp.monthlyRate * 12));
+      if (startDate) setEndDate(addMonthsIso(startDate, 12));
+    } else if (planCategory === 'gym_pass') {
+      setMonthlyFee('');
     }
-  }, [startDate, durationMonths, planCategory]);
+  }, [planCategory, durationMonths, fullAccessId, freePtHours, corporatePlanId, startDate]);
+
+  // Reset installment count if not allowed for current plan
+  const allowedInstallments = getMembershipInstallmentOptions(
+    planCategory,
+    planCategory === 'full_access_plus_pt'
+      ? FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId)?.months ?? null
+      : durationMonths,
+    fullAccessId
+  );
+
+  useEffect(() => {
+    if (!allowedInstallments.includes(installmentCount)) {
+      setInstallmentCount(1);
+    }
+  }, [planCategory, durationMonths, fullAccessId]);
 
   // Calculate subtotal, VAT 7%, total
   const rawSum =
-    (parseFloat(proratedFee) || 0) +
-    (parseFloat(lumpSumFee) || 0) +
-    (parseFloat(healthCheckFee) || 0) +
-    (parseFloat(lumpSumFee) ? 0 : parseFloat(monthlyFee) || 0);
+    planCategory === 'free_pt_member'
+      ? 0
+      : (parseFloat(proratedFee) || 0) +
+        (parseFloat(lumpSumFee) || 0) +
+        (parseFloat(healthCheckFee) || 0) +
+        (parseFloat(lumpSumFee) ? 0 : parseFloat(monthlyFee) || 0);
 
   const subtotal = priceIncludesVat ? Math.round((rawSum / 1.07) * 100) / 100 : rawSum;
   const { vat: vatAmount, total: totalContractAmount } = priceIncludesVat
     ? { vat: Math.round((rawSum - subtotal) * 100) / 100, total: rawSum }
     : calcVat(subtotal);
+
+  // Auto-update paidOnContractDate & installmentNote when installmentCount or total changes
+  useEffect(() => {
+    if (planCategory === 'free_pt_member') {
+      setPaidOnContractDate('0');
+      const opt = FREE_PT_MEMBER_OPTIONS.find((o) => o.hours === freePtHours);
+      setInstallmentNote(opt ? `ฟรีสมาชิก ${opt.freeMonths} เดือน จากการซื้อ PT ครั้งแรก ${opt.hours} ชม. (0 บาท)` : '');
+      return;
+    }
+    if (installmentCount > 1 && totalContractAmount > 0) {
+      const perInstallment = Math.round((totalContractAmount / installmentCount) * 100) / 100;
+      setPaidOnContractDate(String(perInstallment));
+      setInstallmentNote(
+        `แบ่งชำระ ${installmentCount} งวด (งวดละ ${formatBaht(perInstallment)} บาท รวม VAT 7%)`
+      );
+    } else {
+      setPaidOnContractDate(totalContractAmount ? String(totalContractAmount) : '0');
+      setInstallmentNote('');
+    }
+  }, [installmentCount, totalContractAmount, planCategory, freePtHours]);
 
   const toggleContactPref = (key: string) => {
     setContactPrefs((prev) =>
@@ -127,6 +206,13 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
     setParqAnswers((prev) => prev.map((v, i) => (i === idx ? val : v)));
   };
 
+  const selectPlanCard = (id: PlanCategory) => {
+    setPlanCategory(id);
+    if (id !== 'gym_pass') {
+      setPricePopupOpen(true);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -134,6 +220,22 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
       setError('กรุณากรอกชื่อและนามสกุลสมาชิก / Please enter first and last name');
       return;
     }
+
+    const fullAccessOpt = FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId);
+    const effectiveMonths =
+      planCategory === 'gym_pass'
+        ? null
+        : planCategory === 'full_access_plus_pt'
+        ? fullAccessOpt?.months ?? null
+        : durationMonths;
+    const effectivePassTotal =
+      planCategory === 'gym_pass'
+        ? passSessionsTotal
+        : planCategory === 'full_access_plus_pt'
+        ? fullAccessOpt?.times ?? null
+        : null;
+
+    const approvalStatus = role === 'manager' && managerSignature ? 'approved' : 'pending_approval';
 
     setSaving(true);
     try {
@@ -160,10 +262,14 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
           reception_by: receptionBy,
           manager_name: managerName,
           plan_category: planCategory,
-          duration_months: planCategory === 'gym_pass' ? null : durationMonths,
-          pass_sessions_total: planCategory === 'gym_pass' ? passSessionsTotal : null,
-          corporate_type: planCategory === 'corporate' ? corporateType : null,
+          duration_months: effectiveMonths,
+          pass_sessions_total: effectivePassTotal,
+          corporate_type:
+            planCategory === 'corporate'
+              ? CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.label || ''
+              : null,
           corporate_name: planCategory === 'corporate' ? corporateName : null,
+          free_pt_hours: planCategory === 'free_pt_member' ? freePtHours : null,
           prorated_fee: parseFloat(proratedFee) || 0,
           monthly_fee: parseFloat(monthlyFee) || 0,
           lump_sum_fee: parseFloat(lumpSumFee) || 0,
@@ -171,18 +277,20 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
           subtotal,
           vat_amount: vatAmount,
           total_contract_amount: totalContractAmount,
-          paid_on_contract_date: parseFloat(paidOnContractDate) || totalContractAmount,
+          paid_on_contract_date: parseFloat(paidOnContractDate) || 0,
+          installment_count: installmentCount,
           installment_note: installmentNote,
           start_date: startDate,
-          end_date: planCategory === 'gym_pass' ? endDate || null : endDate,
+          end_date: endDate || null,
           first_billing_day: firstBillingDay ? parseInt(firstBillingDay, 10) : null,
           payment_method: paymentMethod,
           card_brand: cardBrand || null,
           cardholder_name: cardholderName || null,
           card_last4: cardLast4 || null,
           card_expiry: cardExpiry || null,
+          approval_status: approvalStatus,
           member_signature: memberSignature || null,
-          manager_signature: managerSignature || null,
+          manager_signature: role === 'manager' ? managerSignature || null : null,
           signed_date: signedDate,
         },
       });
@@ -204,9 +312,17 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
           <h2 className="text-xl font-bold text-slate-900">
             บันทึกใบสมัครสมาชิกเรียบร้อยแล้ว!
           </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Membership application saved successfully.
-          </p>
+          <div className="mt-2">
+            {savedResult.approvalStatus === 'pending_approval' ? (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                ⏳ Pending Final Approval — รอผู้จัดการฟิตเนสตรวจสอบและอนุมัติ
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                ✓ Approved by Fitness Manager
+              </span>
+            )}
+          </div>
         </div>
         <div className="bg-slate-50 rounded-xl p-4 text-sm grid grid-cols-2 gap-3 text-left">
           <div>
@@ -321,17 +437,13 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#E85349]/30 focus:border-[#E85349] outline-none"
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                วัน/เดือน/ปีเกิด / Date of Birth
+                วัน/เดือน/ปีเกิด (พ.ศ.) / Date of Birth (Thai BE)
               </label>
-              <input
-                type="date"
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
+              <ThaiDatePicker value={dob} onChange={setDob} minYearBE={2480} maxYearBE={2570} />
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 เพศ / Gender
@@ -346,7 +458,6 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 <option value="อื่นๆ">อื่นๆ / Other</option>
               </select>
             </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 บัตรประจำตัวประชาชน / National ID
@@ -382,19 +493,8 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                อีเมล / Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 ที่อยู่ / Address
               </label>
@@ -403,6 +503,17 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="บ้านเลขที่ หมู่ ตำบล/แขวง อำเภอ/เขต จังหวัด รหัสไปรษณีย์"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                อีเมล / Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -463,41 +574,136 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg mb-4 flex items-center justify-between">
           <span>2. รายละเอียดการเป็นสมาชิก / Membership Details</span>
-          <span className="text-xs font-normal opacity-90">* VAT 7%</span>
+          <button
+            type="button"
+            onClick={() => setPricePopupOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-xs font-semibold cursor-pointer"
+          >
+            <Tag className="w-3.5 h-3.5" />
+            ดูตารางราคา / Price Sheet
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left: Plan Type */}
           <div className="space-y-4">
             <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              ประเภทสมาชิก / Membership Type
+              ประเภทสมาชิก / Membership Type (คลิกเพื่อดูราคาอัตโนมัติ)
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
-                  { id: 'gym_only', title: 'Gym Only', sub: 'สัญญา 3 / 6 / 12 เดือน' },
-                  { id: 'gym_unlimited', title: 'Gym Unlimited', sub: 'สัญญา 3 / 6 / 12 เดือน' },
+                  { id: 'gym_only', title: 'Gym Only', sub: '990 – 1,190 ฿/เดือน' },
+                  { id: 'gym_unlimited', title: 'Gym Unlimited', sub: '1,290 – 1,490 ฿/เดือน' },
+                  { id: 'full_access_plus_pt', title: 'Full Access Plus PT', sub: '1/3/6/12 เดือน หรือ 10 ครั้ง' },
+                  { id: 'free_pt_member', title: 'ฟรีสมาชิก (ซื้อ PT ครั้งแรก)', sub: '20/30/50 ชม. → ฟรี 2/3/5 เดือน (0 ฿)' },
                   { id: 'gym_pass', title: 'Gym Pass', sub: 'รายครั้ง 5 หรือ 10 ครั้ง' },
-                  { id: 'corporate', title: 'Corporate', sub: 'สมาชิกนิติบุคคล / องค์กร' },
+                  { id: 'corporate', title: 'Corporate (1 ปี)', sub: '11,000 – 15,000 ฿/เดือน' },
                 ] as const
               ).map((p) => (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => setPlanCategory(p.id)}
-                  className={`text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
+                  onClick={() => selectPlanCard(p.id)}
+                  className={`text-left p-3 rounded-xl border-2 transition-all cursor-pointer ${
                     planCategory === p.id
                       ? 'border-[#E85349] bg-rose-50/70'
                       : 'border-slate-200 hover:border-slate-300 bg-white'
                   }`}
                 >
                   <div className="font-bold text-sm text-slate-900">{p.title}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{p.sub}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{p.sub}</div>
                 </button>
               ))}
             </div>
 
-            {planCategory === 'gym_pass' ? (
+            {/* Sub-options based on selected plan */}
+            {(planCategory === 'gym_only' || planCategory === 'gym_unlimited') && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  ระยะเวลาสัญญา / Contract Duration (ก่อน VAT 7%)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[3, 6, 12].map((m) => {
+                    const rate = GYM_MONTHLY_RATES[planCategory][m];
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setDurationMonths(m)}
+                        className={`py-2 px-2 rounded-xl border-2 text-center transition-all cursor-pointer ${
+                          durationMonths === m
+                            ? 'border-[#E85349] bg-[#E85349] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="font-bold text-sm">{m} เดือน</div>
+                        <div className={`text-[11px] ${durationMonths === m ? 'text-rose-100' : 'text-slate-500'}`}>
+                          {rate.toLocaleString()}/ด.
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {planCategory === 'full_access_plus_pt' && (
+              <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                <label className="block text-xs font-bold text-indigo-900">
+                  เลือกแพ็กเกจ Full Access Plus PT
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {FULL_ACCESS_PT_OPTIONS.map((opt) => {
+                    const { total } = calcVat(opt.priceBeforeVat);
+                    const active = fullAccessId === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFullAccessId(opt.id)}
+                        className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#E85349] bg-[#E85349] text-white'
+                            : 'border-indigo-200 bg-white text-slate-800'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">{opt.label}</div>
+                        <div className={`text-[11px] ${active ? 'text-rose-100' : 'text-slate-500'}`}>
+                          {opt.priceBeforeVat.toLocaleString()} + VAT = {total.toLocaleString()} ฿
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {planCategory === 'free_pt_member' && (
+              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+                <label className="block text-xs font-bold text-emerald-900">
+                  ฟรีเมมเบอร์ Gym Unlimited (สำหรับลูกค้าซื้อ PT ครั้งแรก — ราคา 0 บาท)
+                </label>
+                <div className="space-y-2">
+                  {FREE_PT_MEMBER_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.hours}
+                      type="button"
+                      onClick={() => setFreePtHours(opt.hours)}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer ${
+                        freePtHours === opt.hours
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : 'border-emerald-200 bg-white text-emerald-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {planCategory === 'gym_pass' && (
               <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
                 <label className="block text-xs font-bold text-amber-900">
                   เลือกจำนวนครั้ง / Select Gym Pass Visits
@@ -519,42 +725,25 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                   ))}
                 </div>
               </div>
-            ) : (
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <label className="block text-xs font-bold text-slate-700">
-                  ระยะเวลาสัญญา / Contract Duration
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[3, 6, 12].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setDurationMonths(m)}
-                      className={`py-2.5 rounded-xl font-bold text-sm border-2 transition-all cursor-pointer ${
-                        durationMonths === m
-                          ? 'border-[#E85349] bg-[#E85349] text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                      }`}
-                    >
-                      {m} เดือน / {m}M
-                    </button>
-                  ))}
-                </div>
-              </div>
             )}
 
             {planCategory === 'corporate' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Corporate ประเภท
-                  </label>
-                  <input
-                    type="text"
-                    value={corporateType}
-                    onChange={(e) => setCorporateType(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 gap-2">
+                  {CORPORATE_PLANS.map((cp) => (
+                    <button
+                      key={cp.id}
+                      type="button"
+                      onClick={() => setCorporatePlanId(cp.id)}
+                      className={`text-left px-3 py-2 rounded-xl border-2 text-xs font-semibold cursor-pointer ${
+                        corporatePlanId === cp.id
+                          ? 'border-[#E85349] bg-[#E85349] text-white'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {cp.label} — {cp.monthlyRate.toLocaleString()} บาท/เดือน (สัญญา 1 ปี)
+                    </button>
+                  ))}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -564,49 +753,34 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                     type="text"
                     value={corporateName}
                     onChange={(e) => setCorporateName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                   />
                 </div>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            {/* Thai BE Start / End Date */}
+            <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  วันเริ่มต้นสมาชิกภาพ / Start Date
+                  วันเริ่มต้นสมาชิกภาพ (พ.ศ.) / Start Date
                 </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-                <div className="text-[11px] text-slate-400 mt-0.5">
-                  พ.ศ.: {formatThaiDate(startDate)}
-                </div>
+                <ThaiDatePicker value={startDate} onChange={setStartDate} minYearBE={2567} maxYearBE={2575} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  วันสิ้นสุดสมาชิกภาพ / End Date
+                  วันสิ้นสุดสมาชิกภาพ (พ.ศ.) / End Date
                 </label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-                <div className="text-[11px] text-slate-400 mt-0.5">
-                  พ.ศ.: {formatThaiDate(endDate)}
-                </div>
+                <ThaiDatePicker value={endDate} onChange={setEndDate} minYearBE={2567} maxYearBE={2576} />
               </div>
             </div>
           </div>
 
-          {/* Right: Fees & VAT */}
+          {/* Right: Fees, Installments & VAT */}
           <div className="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                ค่าใช้จ่ายวันทำสัญญา / Contract Fees (THB)
+                ค่าใช้จ่ายวันทำสัญญา / Contract Fees (แก้ไขได้)
               </span>
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                 <input
@@ -615,7 +789,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                   onChange={(e) => setPriceIncludesVat(e.target.checked)}
                   className="accent-[#E85349]"
                 />
-                ราคานี้รวม VAT 7% แล้ว
+                รวม VAT 7% แล้ว
               </label>
             </div>
 
@@ -629,26 +803,24 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                   step="0.01"
                   value={lumpSumFee}
                   onChange={(e) => setLumpSumFee(e.target.value)}
-                  placeholder="เช่น 3570"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
                 />
               </div>
               <div>
                 <label className="block text-xs text-slate-600 mb-1">
-                  ค่าบริการรายเดือนต่อไป / Monthly (บาท)
+                  อัตราต่อเดือน / Monthly Rate (บาท)
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   value={monthlyFee}
                   onChange={(e) => setMonthlyFee(e.target.value)}
-                  placeholder="0.00"
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs text-slate-600 mb-1">
-                  ถึงกำหนดชำระเดือนนี้ / Prorated (บาท)
+                  ถึงกำหนดชำระเดือนนี้ / Prorated
                 </label>
                 <input
                   type="number"
@@ -674,6 +846,31 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
               </div>
             </div>
 
+            {/* Installment selector */}
+            {allowedInstallments.length > 1 && (
+              <div className="bg-white rounded-xl p-3 border border-indigo-200 space-y-2">
+                <div className="text-xs font-bold text-indigo-900">
+                  รูปแบบการชำระเงิน / เลือกผ่อนชำระ (Installment)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {allowedInstallments.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setInstallmentCount(n)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                        installmentCount === n
+                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {n === 1 ? 'ชำระเต็มจำนวน (1 งวด)' : `ผ่อนชำระ ${n} งวด`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="bg-white rounded-xl p-3 border border-slate-200 space-y-1 text-sm">
               <div className="flex justify-between text-slate-500">
                 <span>ยอดก่อน VAT / Subtotal</span>
@@ -692,20 +889,19 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ชำระจริงในวันทำสัญญา (บาท)
+                  ชำระจริงวันทำสัญญา (งวดที่ 1)
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   value={paidOnContractDate}
                   onChange={(e) => setPaidOnContractDate(e.target.value)}
-                  placeholder={totalContractAmount ? String(totalContractAmount) : '0.00'}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-emerald-700"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  วันเรียกเก็บเงินทุกวันที่ (ถ้ามี)
+                  วันเรียกเก็บเงินทุกวันที่
                 </label>
                 <input
                   type="number"
@@ -727,7 +923,6 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 type="text"
                 value={installmentNote}
                 onChange={(e) => setInstallmentNote(e.target.value)}
-                placeholder="เช่น แบ่งชำระ 2 งวด งวดที่ 1 = 1,909.95, งวดที่ 2 = 1,909.95"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
               />
             </div>
@@ -735,7 +930,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
         </div>
       </div>
 
-      {/* Section 3: Payment / Credit Card Auto-Debit (PCI-Safe) */}
+      {/* Section 3: Payment */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
           3. การชำระเงิน / ชำระรายเดือนผ่านบัตรเครดิต (Payment & Optional Auto-Debit)
@@ -768,14 +963,12 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
             <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                เพื่อความปลอดภัย (PCI-DSS) ระบบจะบันทึกเฉพาะ <strong>เลขท้าย 4 หลัก</strong> และชื่อเจ้าของบัตรเท่านั้น ไม่เก็บหมายเลขบัตรเต็มลงฐานข้อมูล
+                เพื่อความปลอดภัย (PCI-DSS) ระบบจะบันทึกเฉพาะ <strong>เลขท้าย 4 หลัก</strong> และชื่อเจ้าของบัตรเท่านั้น
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  ประเภทบัตร / Card Type
-                </label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ประเภทบัตร</label>
                 <select
                   value={cardBrand}
                   onChange={(e) => setCardBrand(e.target.value)}
@@ -790,9 +983,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  ชื่อเจ้าของบัตร / Cardholder Name
-                </label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อเจ้าของบัตร</label>
                 <input
                   type="text"
                   value={cardholderName}
@@ -801,9 +992,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  เลขท้าย 4 หลัก / Last 4 Digits
-                </label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">เลขท้าย 4 หลัก</label>
                 <input
                   type="text"
                   maxLength={4}
@@ -814,9 +1003,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  วันหมดอายุ / Expiry (MM/YY)
-                </label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">วันหมดอายุ (MM/YY)</label>
                 <input
                   type="text"
                   maxLength={5}
@@ -831,15 +1018,11 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
         )}
       </div>
 
-      {/* Section 4: PAR-Q Health Screening */}
+      {/* Section 4: PAR-Q */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
         <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
           4. การประเมินสุขภาพทางด้านร่างกายเบื้องต้น / Health Screening (PAR-Q)
         </div>
-        <p className="text-xs text-slate-500">
-          กรุณาอ่านคำถามทั้งหมดอย่างละเอียด และตอบตามความเป็นจริง (Please answer truthfully)
-        </p>
-
         <div className="divide-y divide-slate-100">
           {PARQ_QUESTIONS.map((q, idx) => (
             <div
@@ -854,7 +1037,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 <button
                   type="button"
                   onClick={() => setParq(idx, true)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                     parqAnswers[idx]
                       ? 'bg-rose-600 border-rose-600 text-white'
                       : 'bg-white border-slate-200 text-slate-500'
@@ -865,7 +1048,7 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
                 <button
                   type="button"
                   onClick={() => setParq(idx, false)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                     !parqAnswers[idx]
                       ? 'bg-emerald-600 border-emerald-600 text-white'
                       : 'bg-white border-slate-200 text-slate-500'
@@ -892,34 +1075,40 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
             value={memberSignature}
             onChange={setMemberSignature}
           />
-          <SignaturePad
-            label="ลายเซ็นผู้จัดการฟิตเนส / Fitness Manager Signature"
-            value={managerSignature}
-            onChange={setManagerSignature}
-          />
+          {role === 'manager' ? (
+            <SignaturePad
+              label="ลายเซ็นผู้จัดการฟิตเนส / Fitness Manager Signature"
+              value={managerSignature}
+              onChange={setManagerSignature}
+            />
+          ) : (
+            <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-5 flex flex-col justify-center items-center text-center space-y-1.5">
+              <div className="text-sm font-bold text-amber-900">
+                ⏳ Pending Final Approval
+              </div>
+              <div className="text-xs text-amber-800">
+                เมื่อแอดมินบันทึกแล้ว เอกสารจะส่งไปที่หน้า <strong>"รออนุมัติ (Manager Approval)"</strong> เพื่อให้ผู้จัดการฟิตเนสตรวจสอบ แก้ไข และเซ็นอนุมัติขั้นสุดท้าย
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              วันที่ลงนาม / Date
+              วันที่ลงนาม (พ.ศ.) / Date
             </label>
-            <input
-              type="date"
-              value={signedDate}
-              onChange={(e) => setSignedDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
+            <ThaiDatePicker value={signedDate} onChange={setSignedDate} minYearBE={2567} maxYearBE={2575} />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              ให้ข้อมูลและต้อนรับโดย / Reception
+              ให้ข้อมูลและต้อนรับโดย (แอดมิน)
             </label>
             <input
               type="text"
               value={receptionBy}
               onChange={(e) => setReceptionBy(e.target.value)}
-              placeholder="ชื่อพนักงาน"
+              placeholder="ชื่อแอดมินผู้รับเรื่อง"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>
@@ -951,9 +1140,160 @@ export const MembershipForm: React.FC<Props> = ({ onSaved }) => {
           className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          {saving ? 'กำลังบันทึก...' : 'บันทึกใบสมัครสมาชิก / Save Application'}
+          {saving
+            ? 'กำลังบันทึก...'
+            : role === 'manager'
+            ? 'บันทึกใบสมัคร / Save Application'
+            : 'บันทึกและส่งให้ผู้จัดการอนุมัติ / Save & Send for Approval'}
         </button>
       </div>
+
+      {/* Price Sheet Pop-up Modal */}
+      {pricePopupOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-bold text-lg text-slate-900">
+                  ตารางราคาสมาชิก ELITEFIT — {planLabel(planCategory)}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  คลิกที่แพ็กเกจเพื่อดึงราคาเข้าแบบฟอร์มอัตโนมัติ (* ราคายังไม่รวม VAT 7%)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPricePopupOpen(false)}
+                className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {(planCategory === 'gym_only' || planCategory === 'gym_unlimited') && (
+              <div className="space-y-2">
+                {[3, 6, 12].map((m) => {
+                  const rate = GYM_MONTHLY_RATES[planCategory][m];
+                  const sub = rate * m;
+                  const { total } = calcVat(sub);
+                  const maxInst = m === 3 ? 2 : m === 6 ? 3 : 6;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setDurationMonths(m);
+                        setPricePopupOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#E85349] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">
+                          {planLabel(planCategory)} — {m} เดือน
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {rate.toLocaleString()} บาท/เดือน • ผ่อนได้สูงสุด {maxInst} งวด
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono font-bold text-[#E85349]">
+                          {sub.toLocaleString()} ฿ + VAT 7%
+                        </div>
+                        <div className="text-xs text-slate-500 font-mono">
+                          รวม {formatBaht(total)} ฿
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {planCategory === 'full_access_plus_pt' && (
+              <div className="space-y-2">
+                {FULL_ACCESS_PT_OPTIONS.map((opt) => {
+                  const { total } = calcVat(opt.priceBeforeVat);
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setFullAccessId(opt.id);
+                        setPricePopupOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between p-3.5 rounded-xl border-2 border-slate-200 hover:border-[#E85349] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">
+                          Gym Full Access Plus PT — {opt.label}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {opt.maxInstallments > 1
+                            ? `แบ่งชำระได้ ${opt.maxInstallments} งวด`
+                            : 'ชำระเต็มจำนวน'}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono font-bold text-[#E85349]">
+                          {opt.priceBeforeVat.toLocaleString()} + VAT 7%
+                        </div>
+                        <div className="text-xs font-mono text-slate-500">
+                          = {formatBaht(total)} ฿
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {planCategory === 'free_pt_member' && (
+              <div className="space-y-2">
+                {FREE_PT_MEMBER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.hours}
+                    type="button"
+                    onClick={() => {
+                      setFreePtHours(opt.hours);
+                      setPricePopupOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50 transition-all cursor-pointer text-left"
+                  >
+                    <div>
+                      <div className="font-bold text-emerald-950">{opt.label}</div>
+                      <div className="text-xs text-emerald-700">
+                        สำหรับลูกค้าซื้อแพ็ก Personal Training ครั้งแรก (เปิดรหัสสมาชิกฟรี)
+                      </div>
+                    </div>
+                    <div className="font-mono font-bold text-emerald-700 text-lg">0.00 ฿</div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {planCategory === 'corporate' && (
+              <div className="space-y-2">
+                {CORPORATE_PLANS.map((cp) => (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    onClick={() => {
+                      setCorporatePlanId(cp.id);
+                      setPricePopupOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#E85349] transition-all cursor-pointer text-left"
+                  >
+                    <div className="font-bold text-slate-900">{cp.label} (สัญญา 1 ปี)</div>
+                    <div className="font-mono font-bold text-[#E85349]">
+                      {cp.monthlyRate.toLocaleString()} ฿ / เดือน
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </form>
   );
 };

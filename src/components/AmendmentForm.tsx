@@ -1,17 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Printer, Save } from 'lucide-react';
 import { api } from '../api';
-import type { Member, Membership } from '../types';
-import { addMonthsIso, calcVat, formatBaht, formatThaiDate, planLabel, todayIso } from '../types';
+import type { Member, Membership, UserRole } from '../types';
+import {
+  FULL_ACCESS_PT_OPTIONS,
+  GYM_MONTHLY_RATES,
+  addDaysIso,
+  addMonthsIso,
+  calcVat,
+  formatBaht,
+  formatThaiDate,
+  planLabel,
+  todayIso,
+} from '../types';
 import { MemberPicker } from './MemberPicker';
 import { SignaturePad } from './SignaturePad';
+import { ThaiDatePicker } from './ThaiDatePicker';
 
 interface Props {
+  role: UserRole;
   preselectMemberId?: number | null;
   onSaved: (amendmentId: number) => void;
 }
 
-export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) => {
+export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) => {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null);
@@ -23,15 +35,22 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
 
   // Dates & Plan
   const [effectiveDate, setEffectiveDate] = useState(todayIso());
-  const [newPlanCategory, setNewPlanCategory] = useState('gym_unlimited');
+  const [newPlanCategory, setNewPlanCategory] = useState<
+    'gym_only' | 'gym_unlimited' | 'full_access_plus_pt' | 'corporate'
+  >('gym_unlimited');
   const [newDurationMonths, setNewDurationMonths] = useState<number>(3);
+  const [fullAccessId, setFullAccessId] = useState<string>('3m');
+
+  // Freeze: supports both Custom Days (e.g. 20 days) and Months (1/2/3 months)
+  const [freezeMode, setFreezeMode] = useState<'days' | 'months'>('days');
+  const [freezeDays, setFreezeDays] = useState<number>(20);
   const [freezeMonths, setFreezeMonths] = useState<number>(1);
   const [freezeStartDate, setFreezeStartDate] = useState(todayIso());
-  const [freezeEndDate, setFreezeEndDate] = useState(addMonthsIso(todayIso(), 1));
+  const [freezeEndDate, setFreezeEndDate] = useState(addDaysIso(todayIso(), 20));
   const [previousEndDate, setPreviousEndDate] = useState('');
   const [newEndDate, setNewEndDate] = useState('');
 
-  // Fees
+  // Fees (auto-linked, still editable!)
   const [feeBeforeVat, setFeeBeforeVat] = useState<string>('');
   const [paidDate, setPaidDate] = useState(todayIso());
 
@@ -51,7 +70,7 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [savedId, setSavedId] = useState<number | null>(null);
+  const [savedRes, setSavedRes] = useState<{ id: number; approvalStatus: string } | null>(null);
 
   useEffect(() => {
     if (!selectedMember) return;
@@ -68,33 +87,67 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
     });
   }, [selectedMember]);
 
-  // Auto-calculate dates & default label when type changes
+  // Auto-calculate dates, default labels, AND auto-link pricing (except Upgrade which is manual)
   useEffect(() => {
     if (amendmentType === 'freeze') {
-      const fEnd = addMonthsIso(freezeStartDate, freezeMonths);
-      setFreezeEndDate(fEnd);
-      if (previousEndDate) {
-        setNewEndDate(addMonthsIso(previousEndDate, freezeMonths));
+      if (freezeMode === 'days') {
+        const fEnd = addDaysIso(freezeStartDate, freezeDays);
+        setFreezeEndDate(fEnd);
+        if (previousEndDate) {
+          setNewEndDate(addDaysIso(previousEndDate, freezeDays));
+        }
+        setOtherLabel(
+          `Freeze Membership ${freezeDays} Days (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(fEnd, true)})`
+        );
+      } else {
+        const fEnd = addMonthsIso(freezeStartDate, freezeMonths);
+        setFreezeEndDate(fEnd);
+        if (previousEndDate) {
+          setNewEndDate(addMonthsIso(previousEndDate, freezeMonths));
+        }
+        setOtherLabel(
+          `Freeze Membership ${freezeMonths} Month (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(fEnd, true)})`
+        );
       }
-      setOtherLabel(
-        `Freeze Membership ${freezeMonths} Month (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(fEnd, true)})`
-      );
-      if (!feeBeforeVat) setFeeBeforeVat('200');
+      // Standard freeze fee: 200 Baht/month (even if freezing 20 days, customer pays 1 month fee; editable!)
+      const monthsBilled = freezeMode === 'days' ? Math.max(1, Math.ceil(freezeDays / 30)) : freezeMonths;
+      setFeeBeforeVat(String(200 * monthsBilled));
     } else if (amendmentType === 'recommit') {
-      const exp = addMonthsIso(effectiveDate, newDurationMonths);
-      setNewEndDate(exp);
-      setOtherLabel(`Recommit ${planLabel(newPlanCategory)} ${newDurationMonths} Month(s)`);
-    } else if (amendmentType === 'upgrade' || amendmentType === 'change_plan') {
+      if (newPlanCategory === 'full_access_plus_pt') {
+        const opt =
+          FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId) || FULL_ACCESS_PT_OPTIONS[0];
+        setFeeBeforeVat(String(opt.priceBeforeVat));
+        if (opt.months) {
+          setNewEndDate(addMonthsIso(effectiveDate, opt.months));
+        }
+        setOtherLabel(`Recommit Full Access Plus PT ${opt.label}`);
+      } else if (newPlanCategory === 'gym_only' || newPlanCategory === 'gym_unlimited') {
+        const rate = GYM_MONTHLY_RATES[newPlanCategory][newDurationMonths] || 0;
+        setFeeBeforeVat(String(rate * newDurationMonths));
+        setNewEndDate(addMonthsIso(effectiveDate, newDurationMonths));
+        setOtherLabel(`Recommit ${planLabel(newPlanCategory)} ${newDurationMonths} Month(s)`);
+      } else {
+        setNewEndDate(addMonthsIso(effectiveDate, newDurationMonths));
+        setOtherLabel(`Recommit Corporate ${newDurationMonths} Month(s)`);
+      }
+    } else if (amendmentType === 'upgrade') {
+      // Upgrade requires staff to enter the custom difference amount manually
+      setFeeBeforeVat('');
+      setOtherLabel('');
+    } else if (amendmentType === 'change_plan') {
       setOtherLabel('');
     }
   }, [
     amendmentType,
+    freezeMode,
+    freezeDays,
     freezeStartDate,
     freezeMonths,
     previousEndDate,
     effectiveDate,
     newPlanCategory,
     newDurationMonths,
+    fullAccessId,
   ]);
 
   const feeNum = parseFloat(feeBeforeVat) || 0;
@@ -102,14 +155,16 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
 
   const autoFillDetails = () => {
     if (amendmentType === 'freeze') {
+      const durText =
+        freezeMode === 'days' ? `${freezeDays} Days` : `${freezeMonths} Month(s)`;
       setDetails(
-        `Freeze Membership ${freezeMonths} Month (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(freezeEndDate, true)})\n` +
+        `Freeze Membership ${durText} (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(freezeEndDate, true)})\n` +
           `Charge ${formatBaht(feeNum)} Baht + VAT 7% = ${formatBaht(totalAmount)} Baht\n` +
           `Membership Expiration Date from ${formatThaiDate(previousEndDate, true)} to ${formatThaiDate(newEndDate, true)}`
       );
     } else if (amendmentType === 'recommit') {
       setDetails(
-        `Recommit ${planLabel(newPlanCategory)} ${newDurationMonths} Month(s). Eff: ${formatThaiDate(effectiveDate, true)}\n` +
+        `${otherLabel}. Eff: ${formatThaiDate(effectiveDate, true)}\n` +
           `Start contract on: ${formatThaiDate(effectiveDate, true)}   Exp: ${formatThaiDate(newEndDate, true)}\n` +
           `Already Paid on: ${formatThaiDate(paidDate, true)}   ${formatBaht(totalAmount)} บาท (incl. VAT 7%)`
       );
@@ -123,6 +178,9 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
       setError('กรุณาเลือกสมาชิกก่อน / Please select a member first');
       return;
     }
+
+    const approvalStatus = role === 'manager' && managerSignature ? 'approved' : 'pending_approval';
+    const fullAccessOpt = FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId);
 
     setSaving(true);
     try {
@@ -142,8 +200,11 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           amendmentType === 'recommit' ||
           amendmentType === 'upgrade' ||
           amendmentType === 'change_plan'
-            ? newDurationMonths
+            ? newPlanCategory === 'full_access_plus_pt'
+              ? fullAccessOpt?.months ?? null
+              : newDurationMonths
             : null,
+        freeze_days: amendmentType === 'freeze' && freezeMode === 'days' ? freezeDays : null,
         freeze_start_date: amendmentType === 'freeze' ? freezeStartDate : null,
         freeze_end_date: amendmentType === 'freeze' ? freezeEndDate : null,
         previous_end_date: previousEndDate || null,
@@ -159,11 +220,12 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
         monthly_charge_amount: parseFloat(monthlyChargeAmount) || 0,
         details: details || otherLabel,
         processed_by: processedBy,
+        approval_status: approvalStatus,
         member_signature: memberSignature || null,
-        manager_signature: managerSignature || null,
+        manager_signature: role === 'manager' ? managerSignature || null : null,
         signed_date: signedDate,
       });
-      setSavedId(res.id);
+      setSavedRes(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save amendment');
     } finally {
@@ -171,7 +233,7 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
     }
   };
 
-  if (savedId) {
+  if (savedRes) {
     return (
       <div className="max-w-xl mx-auto my-10 bg-white rounded-2xl border border-emerald-200 p-8 text-center shadow-sm space-y-5">
         <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
@@ -181,14 +243,22 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           <h2 className="text-xl font-bold text-slate-900">
             บันทึกแบบฟอร์ม Amendment เรียบร้อยแล้ว!
           </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Membership amendment saved and contract dates updated automatically.
-          </p>
+          <div className="mt-2">
+            {savedRes.approvalStatus === 'pending_approval' ? (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                ⏳ Pending Final Approval — รอผู้จัดการฟิตเนสตรวจสอบและอนุมัติ
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                ✓ Approved by Fitness Manager
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
             type="button"
-            onClick={() => onSaved(savedId)}
+            onClick={() => onSaved(savedRes.id)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E85349] text-white font-semibold text-sm hover:bg-[#d64339] cursor-pointer"
           >
             <Printer className="w-4 h-4" />
@@ -197,7 +267,7 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           <button
             type="button"
             onClick={() => {
-              setSavedId(null);
+              setSavedRes(null);
               setDetails('');
               setMemberSignature('');
               setManagerSignature('');
@@ -265,9 +335,9 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {(
             [
-              { id: 'recommit', title: 'ต่ออายุสมาชิก (Recommit)', sub: 'ต่อสัญญาเมื่อครบกำหนด' },
-              { id: 'freeze', title: 'พักสมาชิก (Freeze)', sub: 'หยุดพักชั่วคราว + ยืดวันหมดอายุ' },
-              { id: 'upgrade', title: 'ยกระดับสถานภาพ (Upgrade)', sub: 'อัปเกรดประเภทสมาชิก' },
+              { id: 'recommit', title: 'ต่ออายุสมาชิก (Recommit)', sub: 'ลิงก์ราคาตามแพ็กเกจอัตโนมัติ' },
+              { id: 'freeze', title: 'พักสมาชิก (Freeze)', sub: 'ระบุจำนวนวัน หรือ เดือน + ยืดวันหมดอายุ' },
+              { id: 'upgrade', title: 'ยกระดับสถานภาพ (Upgrade)', sub: 'กรอกยอดส่วนต่างเอง' },
               { id: 'change_plan', title: 'เปลี่ยนประเภท (Change Plan)', sub: 'เปลี่ยนแพ็กเกจสมาชิก' },
               { id: 'payment_update', title: 'อัพเดตการชำระเงิน', sub: 'Change/Update payment detail' },
               { id: 'other', title: 'อื่นๆ (Other)', sub: 'ระบุรายละเอียดเพิ่มเติม' },
@@ -289,113 +359,177 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           ))}
         </div>
 
-        {/* Dynamic fields per Amendment Type */}
+        {/* Recommit / Upgrade / Change Plan */}
         {(amendmentType === 'recommit' ||
           amendmentType === 'upgrade' ||
           amendmentType === 'change_plan') && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                ประเภทสมาชิกใหม่ / Plan
-              </label>
-              <select
-                value={newPlanCategory}
-                onChange={(e) => setNewPlanCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              >
-                <option value="gym_only">Gym Only</option>
-                <option value="gym_unlimited">Gym Unlimited</option>
-                <option value="corporate">Corporate</option>
-              </select>
+          <div className="space-y-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  ประเภทสมาชิกใหม่ / Plan
+                </label>
+                <select
+                  value={newPlanCategory}
+                  onChange={(e) =>
+                    setNewPlanCategory(
+                      e.target.value as 'gym_only' | 'gym_unlimited' | 'full_access_plus_pt' | 'corporate'
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                >
+                  <option value="gym_only">Gym Only (990 – 1,190/ด.)</option>
+                  <option value="gym_unlimited">Gym Unlimited (1,290 – 1,490/ด.)</option>
+                  <option value="full_access_plus_pt">Full Access Plus PT (1/3/6/12M หรือ 10 ครั้ง)</option>
+                  <option value="corporate">Corporate</option>
+                </select>
+              </div>
+
+              {newPlanCategory === 'full_access_plus_pt' ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    เลือกแพ็กเกจ Full Access Plus PT
+                  </label>
+                  <select
+                    value={fullAccessId}
+                    onChange={(e) => setFullAccessId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  >
+                    {FULL_ACCESS_PT_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label} — {o.priceBeforeVat.toLocaleString()} + VAT 7%
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    ระยะเวลา / Duration
+                  </label>
+                  <select
+                    value={newDurationMonths}
+                    onChange={(e) => setNewDurationMonths(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  >
+                    <option value={1}>1 เดือน / 1 Month</option>
+                    <option value={3}>3 เดือน / 3 Months</option>
+                    <option value={6}>6 เดือน / 6 Months</option>
+                    <option value={12}>12 เดือน / 1 Year</option>
+                  </select>
+                </div>
+              )}
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                ระยะเวลา / Duration
-              </label>
-              <select
-                value={newDurationMonths}
-                onChange={(e) => setNewDurationMonths(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              >
-                <option value={1}>1 เดือน / 1 Month</option>
-                <option value={3}>3 เดือน / 3 Months</option>
-                <option value={6}>6 เดือน / 6 Months</option>
-                <option value={12}>12 เดือน / 1 Year</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                วันที่มีผล / Effective Date
-              </label>
-              <input
-                type="date"
-                value={effectiveDate}
-                onChange={(e) => setEffectiveDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                วันหมดอายุใหม่ / New Expiry
-              </label>
-              <input
-                type="date"
-                value={newEndDate}
-                onChange={(e) => setNewEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  วันที่มีผล (พ.ศ.) / Effective Date
+                </label>
+                <ThaiDatePicker value={effectiveDate} onChange={setEffectiveDate} minYearBE={2567} maxYearBE={2575} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  วันหมดอายุใหม่ (พ.ศ.) / New Expiry
+                </label>
+                <ThaiDatePicker value={newEndDate} onChange={setNewEndDate} minYearBE={2567} maxYearBE={2576} />
+              </div>
             </div>
           </div>
         )}
 
+        {/* Freeze with Custom Days OR Months */}
         {amendmentType === 'freeze' && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-xl bg-sky-50/70 border border-sky-200">
-            <div>
-              <label className="block text-xs font-semibold text-sky-900 mb-1">
-                จำนวนเดือนที่พัก / Freeze Months
-              </label>
-              <select
-                value={freezeMonths}
-                onChange={(e) => setFreezeMonths(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+          <div className="space-y-4 p-4 rounded-xl bg-sky-50/70 border border-sky-200">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-bold text-sky-900">รูปแบบการนับวันหยุดพัก:</span>
+              <button
+                type="button"
+                onClick={() => setFreezeMode('days')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  freezeMode === 'days'
+                    ? 'bg-sky-600 border-sky-600 text-white'
+                    : 'bg-white border-sky-300 text-sky-900'
+                }`}
               >
-                <option value={1}>1 เดือน / 1 Month</option>
-                <option value={2}>2 เดือน / 2 Months</option>
-                <option value={3}>3 เดือน / 3 Months</option>
-              </select>
+                ระบุจำนวนวัน (เช่น 20 วัน)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFreezeMode('months')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  freezeMode === 'months'
+                    ? 'bg-sky-600 border-sky-600 text-white'
+                    : 'bg-white border-sky-300 text-sky-900'
+                }`}
+              >
+                ระบุจำนวนเดือน (1 / 2 / 3 เดือน)
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-sky-900 mb-1">
-                เริ่มพักวันที่ / Freeze Start
-              </label>
-              <input
-                type="date"
-                value={freezeStartDate}
-                onChange={(e) => setFreezeStartDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
-              />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {freezeMode === 'days' ? (
+                <div>
+                  <label className="block text-xs font-semibold text-sky-900 mb-1">
+                    จำนวนวันที่หยุดพัก (วัน) / Freeze Days
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={freezeDays}
+                    onChange={(e) => setFreezeDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm font-bold text-sky-900"
+                  />
+                  <div className="text-[11px] text-sky-700 mt-1">
+                    เช่น ไปต่างประเทศ 20 วัน (จ่ายค่าหยุดพัก 1 เดือน = 200 + VAT)
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-sky-900 mb-1">
+                    จำนวนเดือนที่พัก / Freeze Months
+                  </label>
+                  <select
+                    value={freezeMonths}
+                    onChange={(e) => setFreezeMonths(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+                  >
+                    <option value={1}>1 เดือน / 1 Month</option>
+                    <option value={2}>2 เดือน / 2 Months</option>
+                    <option value={3}>3 เดือน / 3 Months</option>
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-sky-900 mb-1">
+                  เริ่มพักวันที่ (พ.ศ.) / Freeze Start
+                </label>
+                <ThaiDatePicker value={freezeStartDate} onChange={setFreezeStartDate} minYearBE={2567} maxYearBE={2575} />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-sky-900 mb-1">
+                  วันกลับมาเริ่มใช้งาน (พ.ศ.) / Freeze End
+                </label>
+                <ThaiDatePicker value={freezeEndDate} onChange={setFreezeEndDate} minYearBE={2567} maxYearBE={2576} />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-sky-900 mb-1">
-                สิ้นสุดการพัก / Freeze End
-              </label>
-              <input
-                type="date"
-                value={freezeEndDate}
-                onChange={(e) => setFreezeEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-sky-900 mb-1">
-                วันหมดอายุใหม่ (ขยายอัตโนมัติ)
-              </label>
-              <input
-                type="date"
-                value={newEndDate}
-                onChange={(e) => setNewEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm font-semibold"
-              />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-sky-200/70">
+              <div>
+                <label className="block text-xs font-semibold text-sky-900 mb-1">
+                  วันหมดอายุเดิม (พ.ศ.) / Previous Expiry
+                </label>
+                <ThaiDatePicker value={previousEndDate} onChange={setPreviousEndDate} minYearBE={2567} maxYearBE={2576} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-sky-900 mb-1">
+                  วันหมดอายุใหม่ (ขยายอัตโนมัติ) / New Expiry
+                </label>
+                <ThaiDatePicker value={newEndDate} onChange={setNewEndDate} minYearBE={2567} maxYearBE={2576} />
+              </div>
             </div>
           </div>
         )}
@@ -417,9 +551,7 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                ชื่อผู้ถือบัตร / Cardholder
-              </label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อผู้ถือบัตร</label>
               <input
                 type="text"
                 value={cardholderName}
@@ -464,28 +596,28 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           </div>
         )}
 
-        {/* Fee & VAT row */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-          <div>
+        {/* Fee & VAT row — auto-linked and editable */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              ค่าธรรมเนียม/ค่าต่ออายุ ก่อน VAT (บาท)
+              ค่าบริการก่อน VAT (บาท — แก้ไขได้)
             </label>
             <input
               type="number"
               step="0.01"
               value={feeBeforeVat}
               onChange={(e) => setFeeBeforeVat(e.target.value)}
-              placeholder="เช่น 200 หรือ 1800"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              placeholder={amendmentType === 'upgrade' ? 'กรอกส่วนต่างอัปเกรด' : '0.00'}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
             />
           </div>
-          <div>
+          <div className="md:col-span-2">
             <label className="block text-xs font-semibold text-slate-600 mb-1">VAT 7%</label>
             <div className="px-3 py-2 rounded-xl bg-slate-100 text-sm font-mono text-slate-700">
               {formatBaht(vatAmount)} ฿
             </div>
           </div>
-          <div>
+          <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               ยอดรวมสุทธิ / Total (บาท)
             </label>
@@ -493,16 +625,11 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
               {formatBaht(totalAmount)} ฿
             </div>
           </div>
-          <div>
+          <div className="md:col-span-4">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              วันที่ชำระเงิน / Paid Date
+              วันที่ชำระเงิน (พ.ศ.) / Paid Date
             </label>
-            <input
-              type="date"
-              value={paidDate}
-              onChange={(e) => setPaidDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
+            <ThaiDatePicker value={paidDate} onChange={setPaidDate} minYearBE={2567} maxYearBE={2575} />
           </div>
         </div>
 
@@ -516,7 +643,6 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
               type="text"
               value={otherLabel}
               onChange={(e) => setOtherLabel(e.target.value)}
-              placeholder="เช่น Freeze Membership 1 Month หรือ Recommit Gym Unlimited 3 Months"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>
@@ -555,16 +681,25 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
             value={memberSignature}
             onChange={setMemberSignature}
           />
-          <SignaturePad
-            label="ลายเซ็นผู้จัดการ / General Manager's Signature"
-            value={managerSignature}
-            onChange={setManagerSignature}
-          />
+          {role === 'manager' ? (
+            <SignaturePad
+              label="ลายเซ็นผู้จัดการ / General Manager's Signature"
+              value={managerSignature}
+              onChange={setManagerSignature}
+            />
+          ) : (
+            <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-5 flex flex-col justify-center items-center text-center space-y-1.5">
+              <div className="text-sm font-bold text-amber-900">⏳ Pending Final Approval</div>
+              <div className="text-xs text-amber-800">
+                หลังแอดมินบันทึก เอกสารจะส่งไปให้ <strong>Manager</strong> ตรวจสอบและอนุมัติขั้นสุดท้าย
+              </div>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              พนักงานผู้รับเรื่อง / Processed by
+              พนักงานผู้รับเรื่อง (แอดมิน) / Processed by
             </label>
             <input
               type="text"
@@ -576,14 +711,9 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              วันที่ / Date
+              วันที่ (พ.ศ.) / Date
             </label>
-            <input
-              type="date"
-              value={signedDate}
-              onChange={(e) => setSignedDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-            />
+            <ThaiDatePicker value={signedDate} onChange={setSignedDate} minYearBE={2567} maxYearBE={2575} />
           </div>
         </div>
       </div>
@@ -601,7 +731,11 @@ export const AmendmentForm: React.FC<Props> = ({ preselectMemberId, onSaved }) =
           className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          {saving ? 'กำลังบันทึก...' : 'บันทึกแบบฟอร์ม Amendment / Save Amendment'}
+          {saving
+            ? 'กำลังบันทึก...'
+            : role === 'manager'
+            ? 'บันทึกแบบฟอร์ม Amendment / Save Amendment'
+            : 'บันทึกและส่งให้ผู้จัดการอนุมัติ / Save & Send for Approval'}
         </button>
       </div>
     </form>

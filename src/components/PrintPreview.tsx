@@ -243,6 +243,26 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                     </span>
                   </div>
                   <div>
+                    <Box checked={membershipData.membership.plan_category === 'full_access_plus_pt'} />
+                    <strong>Full Access Plus PT</strong>{' '}
+                    {membershipData.membership.plan_category === 'full_access_plus_pt' && (
+                      <span className="text-blue-900 font-semibold">
+                        ({membershipData.membership.duration_months
+                          ? `${membershipData.membership.duration_months} เดือน`
+                          : `${membershipData.membership.pass_sessions_total} ครั้ง`})
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <Box checked={membershipData.membership.plan_category === 'free_pt_member'} />
+                    <strong>Free Gym Unlimited (PT Promo 0 ฿)</strong>{' '}
+                    {membershipData.membership.plan_category === 'free_pt_member' && (
+                      <span className="text-emerald-700 font-semibold">
+                        ({membershipData.membership.duration_months} เดือน — ฟรีจาก PT {membershipData.membership.free_pt_hours} ชม.)
+                      </span>
+                    )}
+                  </div>
+                  <div>
                     <Box checked={membershipData.membership.plan_category === 'gym_pass'} />
                     <strong>Gym Pass</strong>{' '}
                     <span className="ml-2">
@@ -650,6 +670,16 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                           : ptData.ptAgreement.payment_status}
                       </strong>
                     </div>
+                    {ptData.ptAgreement.installment_note && (
+                      <div className="text-blue-900">
+                        การผ่อนชำระ: <strong>{ptData.ptAgreement.installment_note}</strong>
+                      </div>
+                    )}
+                    {ptData.ptAgreement.promo_note && (
+                      <div className="text-rose-700">
+                        โน้ต/โปรโมชั่น: <strong>{ptData.ptAgreement.promo_note}</strong>
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -18,7 +18,6 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-// Helper to parse JSON safely
 function safeJsonParse(str, fallback) {
   try {
     return str ? JSON.parse(str) : fallback;
@@ -53,13 +52,21 @@ app.get('/api/dashboard', (_req, res) => {
     .get().c;
   const activePasses = db
     .prepare(
-      "SELECT COUNT(*) AS c FROM memberships WHERE plan_category = 'gym_pass' AND pass_sessions_used < pass_sessions_total"
+      "SELECT COUNT(*) AS c FROM memberships WHERE (plan_category = 'gym_pass' OR (plan_category = 'full_access_plus_pt' AND pass_sessions_total IS NOT NULL)) AND pass_sessions_used < pass_sessions_total"
     )
     .get().c;
   const activePt = db
-    .prepare(
-      'SELECT COUNT(*) AS c FROM pt_agreements WHERE sessions_used < sessions_total'
-    )
+    .prepare('SELECT COUNT(*) AS c FROM pt_agreements WHERE sessions_used < sessions_total')
+    .get().c;
+
+  const pendingMemberships = db
+    .prepare("SELECT COUNT(*) AS c FROM memberships WHERE approval_status = 'pending_approval'")
+    .get().c;
+  const pendingAmendments = db
+    .prepare("SELECT COUNT(*) AS c FROM amendments WHERE approval_status = 'pending_approval'")
+    .get().c;
+  const pendingPt = db
+    .prepare("SELECT COUNT(*) AS c FROM pt_agreements WHERE approval_status = 'pending_approval'")
     .get().c;
 
   const recentMemberships = db
@@ -95,6 +102,7 @@ app.get('/api/dashboard', (_req, res) => {
       activeMemberships,
       activePasses,
       activePt,
+      pendingApprovals: pendingMemberships + pendingAmendments + pendingPt,
     },
     recentMemberships,
     recentAmendments,
@@ -102,45 +110,108 @@ app.get('/api/dashboard', (_req, res) => {
   });
 });
 
+// ── Approvals Queue (Manager Final Approval) ─────────────────────────────────
+app.get('/api/approvals', (_req, res) => {
+  const memberships = db
+    .prepare(`
+      SELECT ms.*, m.member_code, m.first_name, m.last_name, m.mobile
+      FROM memberships ms
+      JOIN members m ON m.id = ms.member_id
+      ORDER BY CASE WHEN ms.approval_status = 'pending_approval' THEN 0 ELSE 1 END, ms.id DESC
+    `)
+    .all();
+
+  const amendments = db
+    .prepare(`
+      SELECT a.*, m.member_code, m.first_name, m.last_name, m.mobile
+      FROM amendments a
+      JOIN members m ON m.id = a.member_id
+      ORDER BY CASE WHEN a.approval_status = 'pending_approval' THEN 0 ELSE 1 END, a.id DESC
+    `)
+    .all();
+
+  const ptAgreements = db
+    .prepare(`
+      SELECT p.*, m.member_code, m.first_name, m.last_name, m.mobile
+      FROM pt_agreements p
+      JOIN members m ON m.id = p.member_id
+      ORDER BY CASE WHEN p.approval_status = 'pending_approval' THEN 0 ELSE 1 END, p.id DESC
+    `)
+    .all();
+
+  res.json({ memberships, amendments, ptAgreements });
+});
+
+app.post('/api/approvals/:type/:id/approve', (req, res) => {
+  const { type, id } = req.params;
+  const { manager_name, manager_signature } = req.body || {};
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+  const tableMap = {
+    membership: 'memberships',
+    amendment: 'amendments',
+    pt: 'pt_agreements',
+  };
+  const table = tableMap[type];
+  if (!table) return res.status(400).json({ error: 'Invalid approval type' });
+
+  const row = db.prepare(`SELECT id FROM ${table} WHERE id = ?`).get(id);
+  if (!row) return res.status(404).json({ error: 'Record not found' });
+
+  if (table === 'amendments') {
+    db.prepare(
+      `UPDATE amendments
+       SET approval_status = 'approved',
+           approved_by = COALESCE(?, approved_by),
+           approved_at = ?,
+           manager_signature = COALESCE(?, manager_signature)
+       WHERE id = ?`
+    ).run(manager_name || 'Fitness Manager', now, manager_signature || null, id);
+  } else {
+    db.prepare(
+      `UPDATE ${table}
+       SET approval_status = 'approved',
+           approved_by = COALESCE(?, approved_by),
+           approved_at = ?,
+           manager_name = COALESCE(?, manager_name),
+           manager_signature = COALESCE(?, manager_signature)
+       WHERE id = ?`
+    ).run(
+      manager_name || 'Fitness Manager',
+      now,
+      manager_name || null,
+      manager_signature || null,
+      id
+    );
+  }
+
+  res.json({ approved: true, approved_at: now });
+});
+
 // ── Members list & search ────────────────────────────────────────────────────
 app.get('/api/members', (req, res) => {
   const q = (req.query.q || '').toString().trim();
-  let rows;
-  if (q) {
-    const like = `%${q}%`;
-    rows = db
-      .prepare(`
-        SELECT m.*,
-          (SELECT ms.plan_category FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_plan,
-          (SELECT ms.end_date FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_end_date,
-          (SELECT ms.status FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_status,
-          (SELECT ms.id FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_membership_id,
-          (SELECT ms.pass_sessions_total FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_total,
-          (SELECT ms.pass_sessions_used FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_used,
-          (SELECT COUNT(*) FROM pt_agreements p WHERE p.member_id = m.id) AS pt_count,
-          (SELECT COUNT(*) FROM amendments a WHERE a.member_id = m.id) AS amendment_count
-        FROM members m
-        WHERE m.member_code LIKE ? OR m.first_name LIKE ? OR m.last_name LIKE ? OR m.mobile LIKE ? OR m.national_id LIKE ?
-        ORDER BY m.id DESC
-      `)
-      .all(like, like, like, like, like);
-  } else {
-    rows = db
-      .prepare(`
-        SELECT m.*,
-          (SELECT ms.plan_category FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_plan,
-          (SELECT ms.end_date FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_end_date,
-          (SELECT ms.status FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_status,
-          (SELECT ms.id FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_membership_id,
-          (SELECT ms.pass_sessions_total FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_total,
-          (SELECT ms.pass_sessions_used FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_used,
-          (SELECT COUNT(*) FROM pt_agreements p WHERE p.member_id = m.id) AS pt_count,
-          (SELECT COUNT(*) FROM amendments a WHERE a.member_id = m.id) AS amendment_count
-        FROM members m
-        ORDER BY m.id DESC
-      `)
-      .all();
-  }
+  const baseSql = `
+    SELECT m.*,
+      (SELECT ms.plan_category FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_plan,
+      (SELECT ms.end_date FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_end_date,
+      (SELECT ms.status FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_status,
+      (SELECT ms.approval_status FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_approval_status,
+      (SELECT ms.id FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_membership_id,
+      (SELECT ms.pass_sessions_total FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_total,
+      (SELECT ms.pass_sessions_used FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.id DESC LIMIT 1) AS latest_pass_used,
+      (SELECT COUNT(*) FROM pt_agreements p WHERE p.member_id = m.id) AS pt_count,
+      (SELECT COUNT(*) FROM amendments a WHERE a.member_id = m.id) AS amendment_count
+    FROM members m
+  `;
+  const rows = q
+    ? db
+        .prepare(
+          `${baseSql} WHERE m.member_code LIKE ? OR m.first_name LIKE ? OR m.last_name LIKE ? OR m.mobile LIKE ? OR m.national_id LIKE ? ORDER BY m.id DESC`
+        )
+        .all(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`)
+    : db.prepare(`${baseSql} ORDER BY m.id DESC`).all();
+
   res.json(rows.map(hydrateMember));
 });
 
@@ -179,6 +250,7 @@ app.post('/api/members', (req, res) => {
 
   const memberCode = (m.member_code || '').trim() || getNextMemberCode();
   const contractNo = (ms.contract_no || '').trim() || getNextContractNo();
+  const approvalStatus = ms.approval_status || 'pending_approval';
 
   try {
     db.exec('BEGIN');
@@ -214,13 +286,13 @@ app.post('/api/members', (req, res) => {
       INSERT INTO memberships (
         contract_no, member_id, consultant, reception_by, manager_name,
         plan_category, duration_months, pass_sessions_total, pass_sessions_used,
-        corporate_type, corporate_name,
+        corporate_type, corporate_name, free_pt_hours,
         prorated_fee, monthly_fee, lump_sum_fee, health_check_fee,
         subtotal, vat_amount, total_contract_amount, paid_on_contract_date,
-        installment_note, start_date, end_date, first_billing_day,
+        installment_count, installment_note, start_date, end_date, first_billing_day,
         payment_method, card_brand, cardholder_name, card_last4, card_expiry,
-        status, member_signature, manager_signature, signed_date
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        status, approval_status, member_signature, manager_signature, signed_date
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const msRes = insertMembership.run(
@@ -235,6 +307,7 @@ app.post('/api/members', (req, res) => {
       0,
       ms.corporate_type || null,
       ms.corporate_name || null,
+      ms.free_pt_hours ? Number(ms.free_pt_hours) : null,
       Number(ms.prorated_fee || 0),
       Number(ms.monthly_fee || 0),
       Number(ms.lump_sum_fee || 0),
@@ -243,6 +316,7 @@ app.post('/api/members', (req, res) => {
       Number(ms.vat_amount || 0),
       Number(ms.total_contract_amount || 0),
       Number(ms.paid_on_contract_date || 0),
+      Number(ms.installment_count || 1),
       ms.installment_note || null,
       ms.start_date || null,
       ms.end_date || null,
@@ -253,6 +327,7 @@ app.post('/api/members', (req, res) => {
       ms.card_last4 ? String(ms.card_last4).slice(-4) : null,
       ms.card_expiry || null,
       'active',
+      approvalStatus,
       ms.member_signature || null,
       ms.manager_signature || null,
       ms.signed_date || new Date().toISOString().slice(0, 10)
@@ -265,11 +340,56 @@ app.post('/api/members', (req, res) => {
       membershipId: Number(msRes.lastInsertRowid),
       memberCode,
       contractNo,
+      approvalStatus,
     });
   } catch (err) {
     db.exec('ROLLBACK');
     res.status(400).json({ error: err.message });
   }
+});
+
+// ── Manager Edit Membership ──────────────────────────────────────────────────
+app.put('/api/memberships/:id', (req, res) => {
+  const ms = req.body || {};
+  const existing = db.prepare('SELECT * FROM memberships WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Membership not found' });
+
+  db.prepare(`
+    UPDATE memberships SET
+      plan_category = ?,
+      duration_months = ?,
+      pass_sessions_total = ?,
+      subtotal = ?,
+      vat_amount = ?,
+      total_contract_amount = ?,
+      paid_on_contract_date = ?,
+      installment_count = ?,
+      installment_note = ?,
+      start_date = ?,
+      end_date = ?,
+      consultant = ?,
+      reception_by = ?,
+      manager_name = ?
+    WHERE id = ?
+  `).run(
+    ms.plan_category ?? existing.plan_category,
+    ms.duration_months !== undefined ? (ms.duration_months ? Number(ms.duration_months) : null) : existing.duration_months,
+    ms.pass_sessions_total !== undefined ? (ms.pass_sessions_total ? Number(ms.pass_sessions_total) : null) : existing.pass_sessions_total,
+    Number(ms.subtotal ?? existing.subtotal),
+    Number(ms.vat_amount ?? existing.vat_amount),
+    Number(ms.total_contract_amount ?? existing.total_contract_amount),
+    Number(ms.paid_on_contract_date ?? existing.paid_on_contract_date),
+    Number(ms.installment_count ?? existing.installment_count),
+    ms.installment_note ?? existing.installment_note,
+    ms.start_date ?? existing.start_date,
+    ms.end_date ?? existing.end_date,
+    ms.consultant ?? existing.consultant,
+    ms.reception_by ?? existing.reception_by,
+    ms.manager_name ?? existing.manager_name,
+    req.params.id
+  );
+
+  res.json({ updated: true });
 });
 
 // ── Delete Member ────────────────────────────────────────────────────────────
@@ -291,8 +411,8 @@ app.get('/api/memberships/:id', (req, res) => {
 app.patch('/api/memberships/:id/use-pass', (req, res) => {
   const ms = db.prepare('SELECT * FROM memberships WHERE id = ?').get(req.params.id);
   if (!ms) return res.status(404).json({ error: 'Membership not found' });
-  if (ms.plan_category !== 'gym_pass') {
-    return res.status(400).json({ error: 'Not a Gym Pass membership' });
+  if (!ms.pass_sessions_total) {
+    return res.status(400).json({ error: 'Not a session-based pass' });
   }
   const delta = Number(req.body?.delta ?? 1);
   const nextUsed = Math.max(0, Math.min(ms.pass_sessions_total, ms.pass_sessions_used + delta));
@@ -334,6 +454,8 @@ app.post('/api/amendments', (req, res) => {
     return res.status(400).json({ error: 'member_id and amendment_type are required' });
   }
 
+  const approvalStatus = a.approval_status || 'pending_approval';
+
   try {
     db.exec('BEGIN');
 
@@ -342,11 +464,11 @@ app.post('/api/amendments', (req, res) => {
         INSERT INTO amendments (
           member_id, membership_id, amendment_type, other_label,
           effective_date, new_plan_category, new_duration_months,
-          freeze_start_date, freeze_end_date, previous_end_date, new_end_date,
+          freeze_days, freeze_start_date, freeze_end_date, previous_end_date, new_end_date,
           fee_before_vat, vat_amount, total_amount, paid_date,
           card_brand, cardholder_name, card_last4, card_expiry, monthly_charge_amount,
-          details, processed_by, member_signature, manager_signature, signed_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          details, processed_by, approval_status, member_signature, manager_signature, signed_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         Number(a.member_id),
@@ -356,6 +478,7 @@ app.post('/api/amendments', (req, res) => {
         a.effective_date || null,
         a.new_plan_category || null,
         a.new_duration_months ? Number(a.new_duration_months) : null,
+        a.freeze_days ? Number(a.freeze_days) : null,
         a.freeze_start_date || null,
         a.freeze_end_date || null,
         a.previous_end_date || null,
@@ -371,12 +494,12 @@ app.post('/api/amendments', (req, res) => {
         Number(a.monthly_charge_amount || 0),
         a.details || null,
         a.processed_by || null,
+        approvalStatus,
         a.member_signature || null,
         a.manager_signature || null,
         a.signed_date || new Date().toISOString().slice(0, 10)
       );
 
-    // Automatically sync linked membership dates/plan/status
     if (a.membership_id) {
       const msId = Number(a.membership_id);
       if (a.amendment_type === 'freeze' && a.new_end_date) {
@@ -422,11 +545,49 @@ app.post('/api/amendments', (req, res) => {
     }
 
     db.exec('COMMIT');
-    res.status(201).json({ id: Number(result.lastInsertRowid) });
+    res.status(201).json({ id: Number(result.lastInsertRowid), approvalStatus });
   } catch (err) {
     db.exec('ROLLBACK');
     res.status(400).json({ error: err.message });
   }
+});
+
+// ── Manager Edit Amendment ───────────────────────────────────────────────────
+app.put('/api/amendments/:id', (req, res) => {
+  const a = req.body || {};
+  const existing = db.prepare('SELECT * FROM amendments WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Amendment not found' });
+
+  db.prepare(`
+    UPDATE amendments SET
+      other_label = ?,
+      effective_date = ?,
+      freeze_days = ?,
+      freeze_start_date = ?,
+      freeze_end_date = ?,
+      new_end_date = ?,
+      fee_before_vat = ?,
+      vat_amount = ?,
+      total_amount = ?,
+      details = ?,
+      processed_by = ?
+    WHERE id = ?
+  `).run(
+    a.other_label ?? existing.other_label,
+    a.effective_date ?? existing.effective_date,
+    a.freeze_days !== undefined ? (a.freeze_days ? Number(a.freeze_days) : null) : existing.freeze_days,
+    a.freeze_start_date ?? existing.freeze_start_date,
+    a.freeze_end_date ?? existing.freeze_end_date,
+    a.new_end_date ?? existing.new_end_date,
+    Number(a.fee_before_vat ?? existing.fee_before_vat),
+    Number(a.vat_amount ?? existing.vat_amount),
+    Number(a.total_amount ?? existing.total_amount),
+    a.details ?? existing.details,
+    a.processed_by ?? existing.processed_by,
+    req.params.id
+  );
+
+  res.json({ updated: true });
 });
 
 // ── Personal Training Agreements ─────────────────────────────────────────────
@@ -456,22 +617,25 @@ app.post('/api/pt-agreements', (req, res) => {
   }
 
   const agreementNo = (p.agreement_no || '').trim() || getNextPtAgreementNo();
+  const approvalStatus = p.approval_status || 'pending_approval';
 
   try {
     const result = db
       .prepare(`
         INSERT INTO pt_agreements (
-          agreement_no, member_id, trainer1_name, trainer1_grading,
+          agreement_no, member_id, coach_tier, trainer1_name, trainer1_grading,
           trainer2_name, trainer2_grading, package_group, package_name,
           sessions_total, sessions_used, duration_days,
           purchase_date, expiry_date, price_before_vat, vat_amount, total_price,
+          installment_count, installment_note, promo_note,
           payment_status, payment_date, consultant, reception_by, manager_name,
-          member_signature, manager_signature, signed_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          approval_status, member_signature, manager_signature, signed_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         agreementNo,
         Number(p.member_id),
+        p.coach_tier || 'personal_trainer',
         p.trainer1_name || null,
         p.trainer1_grading || null,
         p.trainer2_name || null,
@@ -486,20 +650,68 @@ app.post('/api/pt-agreements', (req, res) => {
         Number(p.price_before_vat || 0),
         Number(p.vat_amount || 0),
         Number(p.total_price || 0),
+        Number(p.installment_count || 1),
+        p.installment_note || null,
+        p.promo_note || null,
         p.payment_status || 'paid',
         p.payment_date || null,
         p.consultant || null,
         p.reception_by || null,
         p.manager_name || null,
+        approvalStatus,
         p.member_signature || null,
         p.manager_signature || null,
         p.signed_date || new Date().toISOString().slice(0, 10)
       );
 
-    res.status(201).json({ id: Number(result.lastInsertRowid), agreementNo });
+    res.status(201).json({ id: Number(result.lastInsertRowid), agreementNo, approvalStatus });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
+});
+
+// ── Manager Edit PT Agreement ────────────────────────────────────────────────
+app.put('/api/pt-agreements/:id', (req, res) => {
+  const p = req.body || {};
+  const existing = db.prepare('SELECT * FROM pt_agreements WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'PT Agreement not found' });
+
+  db.prepare(`
+    UPDATE pt_agreements SET
+      coach_tier = ?,
+      trainer1_name = ?,
+      trainer1_grading = ?,
+      package_name = ?,
+      sessions_total = ?,
+      duration_days = ?,
+      purchase_date = ?,
+      expiry_date = ?,
+      price_before_vat = ?,
+      vat_amount = ?,
+      total_price = ?,
+      installment_count = ?,
+      installment_note = ?,
+      promo_note = ?
+    WHERE id = ?
+  `).run(
+    p.coach_tier ?? existing.coach_tier,
+    p.trainer1_name ?? existing.trainer1_name,
+    p.trainer1_grading ?? existing.trainer1_grading,
+    p.package_name ?? existing.package_name,
+    Number(p.sessions_total ?? existing.sessions_total),
+    Number(p.duration_days ?? existing.duration_days),
+    p.purchase_date ?? existing.purchase_date,
+    p.expiry_date ?? existing.expiry_date,
+    Number(p.price_before_vat ?? existing.price_before_vat),
+    Number(p.vat_amount ?? existing.vat_amount),
+    Number(p.total_price ?? existing.total_price),
+    Number(p.installment_count ?? existing.installment_count),
+    p.installment_note ?? existing.installment_note,
+    p.promo_note ?? existing.promo_note,
+    req.params.id
+  );
+
+  res.json({ updated: true });
 });
 
 app.patch('/api/pt-agreements/:id/use-session', (req, res) => {

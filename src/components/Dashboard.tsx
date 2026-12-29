@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
+  Clock,
   Dumbbell,
   FileEdit,
   Printer,
   Ticket,
   UserPlus,
   Users,
-  Activity,
 } from 'lucide-react';
 import { api } from '../api';
 import type { Amendment, Membership, PtAgreement } from '../types';
 import { amendmentLabel, formatBaht, formatThaiDate, planLabel } from '../types';
 
 interface Props {
-  onNavigate: (tab: 'new-member' | 'amendment' | 'pt' | 'members') => void;
+  onNavigate: (tab: 'new-member' | 'amendment' | 'pt' | 'approvals' | 'members') => void;
   onPrint: (type: 'membership' | 'amendment' | 'pt', id: number) => void;
 }
 
@@ -24,6 +25,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
       activeMemberships: number;
       activePasses: number;
       activePt: number;
+      pendingApprovals: number;
     };
     recentMemberships: Membership[];
     recentAmendments: Amendment[];
@@ -39,6 +41,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
     activeMemberships: 0,
     activePasses: 0,
     activePt: 0,
+    pendingApprovals: 0,
   };
 
   return (
@@ -51,7 +54,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
               ELITEFIT Front-Desk Form System
             </h1>
             <p className="text-slate-300 text-sm mt-1">
-              ระบบกรอกแบบฟอร์มสมาชิกออนไลน์ — ใบสมัครสมาชิก, แบบฟอร์มต่ออายุ/พักสมาชิก (Amendment), และสัญญา Personal Training
+              ระบบกรอกแบบฟอร์มสมาชิกออนไลน์ — ใบสมัครสมาชิก, แบบฟอร์มต่ออายุ/พักสมาชิก (Amendment), สัญญา PT และระบบอนุมัติผู้จัดการ
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -82,6 +85,30 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
           </div>
         </div>
       </div>
+
+      {/* Pending Approvals Banner */}
+      {stats.pendingApprovals > 0 && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-sm text-amber-950">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <strong>มี {stats.pendingApprovals} รายการ Pending Final Approval</strong>
+              <div className="text-xs text-amber-800">
+                รอผู้จัดการฟิตเนสตรวจสอบ แก้ไข และลงนามอนุมัติขั้นสุดท้าย
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('approvals')}
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+          >
+            เปิดหน้ารออนุมัติ / Review Approvals
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -128,7 +155,6 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
 
       {/* Recent Activity Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Recent Applications */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-sm text-slate-900">ใบสมัครล่าสุด / Recent Applications</h2>
@@ -150,8 +176,15 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
                     <div className="text-sm font-semibold text-slate-800 truncate">
                       {ms.first_name} {ms.last_name}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {ms.member_code} • {planLabel(ms.plan_category)}
+                    <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                      <span>
+                        {ms.member_code} • {planLabel(ms.plan_category)}
+                      </span>
+                      {ms.approval_status === 'pending_approval' && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          Pending
+                        </span>
+                      )}
                     </div>
                   </div>
                   <button
@@ -168,7 +201,6 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
           )}
         </div>
 
-        {/* Recent Amendments */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
           <h2 className="font-bold text-sm text-slate-900">รายการ Amendment ล่าสุด</h2>
           {!data?.recentAmendments.length ? (
@@ -200,7 +232,6 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
           )}
         </div>
 
-        {/* Recent PT */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
           <h2 className="font-bold text-sm text-slate-900">สัญญา PT ล่าสุด / Recent PT</h2>
           {!data?.recentPt.length ? (

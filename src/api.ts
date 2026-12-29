@@ -23,24 +23,55 @@ export const api = {
         activeMemberships: number;
         activePasses: number;
         activePt: number;
+        pendingApprovals: number;
       };
       recentMemberships: Membership[];
       recentAmendments: Amendment[];
       recentPt: PtAgreement[];
     }>('/api/dashboard'),
 
+  getApprovals: () =>
+    request<{
+      memberships: Membership[];
+      amendments: Amendment[];
+      ptAgreements: PtAgreement[];
+    }>('/api/approvals'),
+
+  approveRecord: (
+    type: 'membership' | 'amendment' | 'pt',
+    id: number,
+    payload: { manager_name?: string; manager_signature?: string | null }
+  ) =>
+    request<{ approved: boolean; approved_at: string }>(`/api/approvals/${type}/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   getMembers: (q = '') =>
     request<Member[]>(`/api/members${q ? `?q=${encodeURIComponent(q)}` : ''}`),
 
   getMemberDetail: (id: number) => request<MemberDetail>(`/api/members/${id}`),
 
-  createMemberApplication: (payload: { member: Record<string, unknown>; membership: Record<string, unknown> }) =>
-    request<{ memberId: number; membershipId: number; memberCode: string; contractNo: string }>(
-      '/api/members',
-      { method: 'POST', body: JSON.stringify(payload) }
-    ),
+  createMemberApplication: (payload: {
+    member: Record<string, unknown>;
+    membership: Record<string, unknown>;
+  }) =>
+    request<{
+      memberId: number;
+      membershipId: number;
+      memberCode: string;
+      contractNo: string;
+      approvalStatus: string;
+    }>('/api/members', { method: 'POST', body: JSON.stringify(payload) }),
 
-  deleteMember: (id: number) => request<{ deleted: boolean }>(`/api/members/${id}`, { method: 'DELETE' }),
+  updateMembership: (id: number, payload: Record<string, unknown>) =>
+    request<{ updated: boolean }>(`/api/memberships/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteMember: (id: number) =>
+    request<{ deleted: boolean }>(`/api/members/${id}`, { method: 'DELETE' }),
 
   getMembershipForPrint: (id: number) =>
     request<{ membership: Membership; member: Member }>(`/api/memberships/${id}`),
@@ -59,7 +90,16 @@ export const api = {
     ),
 
   createAmendment: (payload: Record<string, unknown>) =>
-    request<{ id: number }>('/api/amendments', { method: 'POST', body: JSON.stringify(payload) }),
+    request<{ id: number; approvalStatus: string }>('/api/amendments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAmendment: (id: number, payload: Record<string, unknown>) =>
+    request<{ updated: boolean }>(`/api/amendments/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 
   getPtAgreements: () => request<PtAgreement[]>('/api/pt-agreements'),
 
@@ -67,8 +107,14 @@ export const api = {
     request<{ ptAgreement: PtAgreement; member: Member }>(`/api/pt-agreements/${id}`),
 
   createPtAgreement: (payload: Record<string, unknown>) =>
-    request<{ id: number; agreementNo: string }>('/api/pt-agreements', {
+    request<{ id: number; agreementNo: string; approvalStatus: string }>('/api/pt-agreements', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updatePtAgreement: (id: number, payload: Record<string, unknown>) =>
+    request<{ updated: boolean }>(`/api/pt-agreements/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
 

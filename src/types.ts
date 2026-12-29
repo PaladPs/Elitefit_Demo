@@ -1,3 +1,16 @@
+export type UserRole = 'staff' | 'manager';
+export type ApprovalStatus = 'pending_approval' | 'approved';
+
+export type PlanCategory =
+  | 'gym_only'
+  | 'gym_unlimited'
+  | 'full_access_plus_pt'
+  | 'gym_pass'
+  | 'corporate'
+  | 'free_pt_member';
+
+export type CoachTier = 'personal_trainer' | 'master_coach';
+
 export interface Member {
   id: number;
   member_code: string;
@@ -15,10 +28,10 @@ export interface Member {
   contact_prefs: string[];
   parq_answers: boolean[];
   created_at: string;
-  // Computed fields in list view
   latest_plan?: string | null;
   latest_end_date?: string | null;
   latest_status?: string | null;
+  latest_approval_status?: ApprovalStatus | null;
   latest_membership_id?: number | null;
   latest_pass_total?: number | null;
   latest_pass_used?: number | null;
@@ -33,12 +46,13 @@ export interface Membership {
   consultant: string | null;
   reception_by: string | null;
   manager_name: string | null;
-  plan_category: 'gym_only' | 'gym_unlimited' | 'gym_pass' | 'corporate';
+  plan_category: PlanCategory;
   duration_months: number | null;
   pass_sessions_total: number | null;
   pass_sessions_used: number;
   corporate_type: string | null;
   corporate_name: string | null;
+  free_pt_hours: number | null;
   prorated_fee: number;
   monthly_fee: number;
   lump_sum_fee: number;
@@ -47,6 +61,7 @@ export interface Membership {
   vat_amount: number;
   total_contract_amount: number;
   paid_on_contract_date: number;
+  installment_count: number;
   installment_note: string | null;
   start_date: string | null;
   end_date: string | null;
@@ -57,11 +72,13 @@ export interface Membership {
   card_last4: string | null;
   card_expiry: string | null;
   status: 'active' | 'frozen' | 'expired' | 'cancelled';
+  approval_status: ApprovalStatus;
+  approved_by: string | null;
+  approved_at: string | null;
   member_signature: string | null;
   manager_signature: string | null;
   signed_date: string | null;
   created_at: string;
-  // Joined fields
   member_code?: string;
   first_name?: string;
   last_name?: string;
@@ -77,6 +94,7 @@ export interface Amendment {
   effective_date: string | null;
   new_plan_category: string | null;
   new_duration_months: number | null;
+  freeze_days: number | null;
   freeze_start_date: string | null;
   freeze_end_date: string | null;
   previous_end_date: string | null;
@@ -92,11 +110,13 @@ export interface Amendment {
   monthly_charge_amount: number;
   details: string | null;
   processed_by: string | null;
+  approval_status: ApprovalStatus;
+  approved_by: string | null;
+  approved_at: string | null;
   member_signature: string | null;
   manager_signature: string | null;
   signed_date: string | null;
   created_at: string;
-  // Joined fields
   member_code?: string;
   first_name?: string;
   last_name?: string;
@@ -107,6 +127,7 @@ export interface PtAgreement {
   id: number;
   agreement_no: string;
   member_id: number;
+  coach_tier: CoachTier;
   trainer1_name: string | null;
   trainer1_grading: string | null;
   trainer2_name: string | null;
@@ -121,16 +142,21 @@ export interface PtAgreement {
   price_before_vat: number;
   vat_amount: number;
   total_price: number;
+  installment_count: number;
+  installment_note: string | null;
+  promo_note: string | null;
   payment_status: 'paid' | 'pending' | 'partial';
   payment_date: string | null;
   consultant: string | null;
   reception_by: string | null;
   manager_name: string | null;
+  approval_status: ApprovalStatus;
+  approved_by: string | null;
+  approved_at: string | null;
   member_signature: string | null;
   manager_signature: string | null;
   signed_date: string | null;
   created_at: string;
-  // Joined fields
   member_code?: string;
   first_name?: string;
   last_name?: string;
@@ -141,6 +167,82 @@ export interface MemberDetail extends Member {
   memberships: Membership[];
   amendments: Amendment[];
   ptAgreements: PtAgreement[];
+}
+
+// ── OFFICIAL ELITEFIT PRICE SHEETS (All before VAT 7%) ───────────────────────
+
+export const GYM_MONTHLY_RATES: Record<'gym_only' | 'gym_unlimited', Record<number, number>> = {
+  gym_only: { 1: 1190, 3: 1190, 6: 1090, 12: 990 },
+  gym_unlimited: { 1: 1490, 3: 1490, 6: 1390, 12: 1290 },
+};
+
+export interface FullAccessOption {
+  id: string;
+  label: string;
+  months: number | null;
+  times: number | null;
+  priceBeforeVat: number;
+  maxInstallments: number;
+}
+
+export const FULL_ACCESS_PT_OPTIONS: FullAccessOption[] = [
+  { id: '1m', label: '1 เดือน (1 Month)', months: 1, times: null, priceBeforeVat: 3000, maxInstallments: 1 },
+  { id: '3m', label: '3 เดือน (3 Months)', months: 3, times: null, priceBeforeVat: 7500, maxInstallments: 2 },
+  { id: '6m', label: '6 เดือน (6 Months)', months: 6, times: null, priceBeforeVat: 13500, maxInstallments: 2 },
+  { id: '12m', label: '12 เดือน (12 Months)', months: 12, times: null, priceBeforeVat: 24000, maxInstallments: 4 },
+  { id: '10t', label: '10 ครั้ง (10 Times)', months: null, times: 10, priceBeforeVat: 3000, maxInstallments: 1 },
+];
+
+export const CORPORATE_PLANS = [
+  { id: 'unnamed_10', label: 'Corporate 10 ใบ (ไม่ระบุชื่อ)', monthlyRate: 15000, months: 12 },
+  { id: 'named_10', label: 'Corporate 10 ใบ (ระบุชื่อ)', monthlyRate: 11000, months: 12 },
+];
+
+export const FREE_PT_MEMBER_OPTIONS = [
+  { hours: 20, freeMonths: 2, label: 'ซื้อ PT 20 ชม. → ฟรี Gym Unlimited 2 เดือน (0 ฿)' },
+  { hours: 30, freeMonths: 3, label: 'ซื้อ PT 30 ชม. → ฟรี Gym Unlimited 3 เดือน (0 ฿)' },
+  { hours: 50, freeMonths: 5, label: 'ซื้อ PT 50 ชม. → ฟรี Gym Unlimited 5 เดือน (0 ฿)' },
+];
+
+export const PT_PRICE_SHEET = {
+  master_coach: {
+    label: 'Master Coach',
+    value: { 10: 10000, 20: 19500, 30: 28500, 50: 46000 } as Record<number, number>,
+    freedom: { 10: 12500, 20: 24500, 30: 35550, 50: 58500 } as Record<number, number>,
+  },
+  personal_trainer: {
+    label: 'Personal Trainer',
+    value: { 10: 8500, 20: 16000, 30: 22800, 50: 36750 } as Record<number, number>,
+    freedom: { 10: 11000, 20: 21000, 30: 30300, 50: 49250 } as Record<number, number>,
+  },
+  new_member: {
+    'HEALTH CHECK': 1600,
+    'PT START UP': 3000,
+  } as Record<string, number>,
+};
+
+export function getMembershipInstallmentOptions(
+  plan: PlanCategory,
+  months: number | null,
+  fullAccessId?: string
+): number[] {
+  if (plan === 'free_pt_member' || plan === 'gym_pass') return [1];
+  if (plan === 'full_access_plus_pt') {
+    const opt = FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId);
+    if (!opt || opt.maxInstallments <= 1) return [1];
+    return [1, opt.maxInstallments];
+  }
+  if (months === 3) return [1, 2];
+  if (months === 6) return [1, 3];
+  if (months === 12) return [1, 6];
+  return [1];
+}
+
+export function getPtInstallmentOptions(sessions: number): number[] {
+  if (sessions >= 50) return [1, 4];
+  if (sessions >= 30) return [1, 3];
+  if (sessions >= 20) return [1, 2];
+  return [1];
 }
 
 export const PARQ_QUESTIONS = [
@@ -195,10 +297,14 @@ export function planLabel(plan?: string | null): string {
       return 'Gym Only';
     case 'gym_unlimited':
       return 'Gym Unlimited';
+    case 'full_access_plus_pt':
+      return 'Full Access Plus PT';
     case 'gym_pass':
       return 'Gym Pass (รายครั้ง)';
     case 'corporate':
       return 'Corporate';
+    case 'free_pt_member':
+      return 'Free Gym Unlimited (PT Promo 0 ฿)';
     default:
       return plan || '-';
   }
@@ -221,7 +327,6 @@ export function amendmentLabel(type: string, otherLabel?: string | null): string
   }
 }
 
-/** Formats ISO date YYYY-MM-DD into Thai Buddhist Era DD/MM/YYYY (e.g., 21/12/2569) */
 export function formatThaiDate(iso?: string | null, shortYear = false): string {
   if (!iso) return '-';
   const parts = iso.slice(0, 10).split('-');

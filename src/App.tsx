@@ -1,22 +1,46 @@
-import React, { useState } from 'react';
-import { Dumbbell, FileEdit, LayoutDashboard, UserPlus, Users } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Dumbbell,
+  FileEdit,
+  LayoutDashboard,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { api } from './api';
+import type { UserRole } from './types';
 import { EliteFitLogo } from './components/EliteFitLogo';
 import { Dashboard } from './components/Dashboard';
 import { MembershipForm } from './components/MembershipForm';
 import { AmendmentForm } from './components/AmendmentForm';
 import { PtForm } from './components/PtForm';
 import { MembersDirectory } from './components/MembersDirectory';
+import { ApprovalsQueue } from './components/ApprovalsQueue';
 import { PrintPreview } from './components/PrintPreview';
 
-type Tab = 'dashboard' | 'new-member' | 'amendment' | 'pt' | 'members';
+type Tab = 'dashboard' | 'new-member' | 'amendment' | 'pt' | 'approvals' | 'members';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
+  const [role, setRole] = useState<UserRole>('staff');
+  const [pendingCount, setPendingCount] = useState<number>(0);
   const [preselectMemberId, setPreselectMemberId] = useState<number | null>(null);
   const [printTarget, setPrintTarget] = useState<{
     type: 'membership' | 'amendment' | 'pt';
     id: number;
   } | null>(null);
+
+  const refreshPendingCount = () => {
+    api
+      .getDashboard()
+      .then((d) => setPendingCount(d.stats.pendingApprovals || 0))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshPendingCount();
+  }, [tab]);
 
   if (printTarget) {
     return (
@@ -28,11 +52,17 @@ export default function App() {
     );
   }
 
-  const navItems: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  const navItems: {
+    id: Tab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }[] = [
     { id: 'dashboard', label: 'หน้าหลัก', icon: LayoutDashboard },
     { id: 'new-member', label: 'สมัครสมาชิกใหม่', icon: UserPlus },
-    { id: 'amendment', label: 'ต่ออายุ / Amendment', icon: FileEdit },
+    { id: 'amendment', label: 'ต่ออายุ / Amend', icon: FileEdit },
     { id: 'pt', label: 'สัญญา PT', icon: Dumbbell },
+    { id: 'approvals', label: 'รออนุมัติ', icon: ShieldCheck, badge: pendingCount },
     { id: 'members', label: 'รายชื่อสมาชิก', icon: Users },
   ];
 
@@ -40,14 +70,14 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
               setPreselectMemberId(null);
               setTab('dashboard');
             }}
-            className="cursor-pointer"
+            className="cursor-pointer shrink-0"
           >
             <EliteFitLogo compact />
           </button>
@@ -63,7 +93,7 @@ export default function App() {
                     setPreselectMemberId(null);
                     setTab(item.id);
                   }}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#E85349] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -71,10 +101,43 @@ export default function App() {
                 >
                   <item.icon className="w-4 h-4" />
                   <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                        active ? 'bg-white text-[#E85349]' : 'bg-amber-500 text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
+
+          {/* Role Switcher (Staff vs Manager) */}
+          <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRole('staff')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                role === 'staff' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('manager')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                role === 'manager' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Manager
+            </button>
+          </div>
         </div>
       </header>
 
@@ -92,21 +155,42 @@ export default function App() {
 
         {tab === 'new-member' && (
           <MembershipForm
-            onSaved={(membershipId) => setPrintTarget({ type: 'membership', id: membershipId })}
+            role={role}
+            onSaved={(membershipId) => {
+              refreshPendingCount();
+              setPrintTarget({ type: 'membership', id: membershipId });
+            }}
           />
         )}
 
         {tab === 'amendment' && (
           <AmendmentForm
+            role={role}
             preselectMemberId={preselectMemberId}
-            onSaved={(amendmentId) => setPrintTarget({ type: 'amendment', id: amendmentId })}
+            onSaved={(amendmentId) => {
+              refreshPendingCount();
+              setPrintTarget({ type: 'amendment', id: amendmentId });
+            }}
           />
         )}
 
         {tab === 'pt' && (
           <PtForm
+            role={role}
             preselectMemberId={preselectMemberId}
-            onSaved={(ptId) => setPrintTarget({ type: 'pt', id: ptId })}
+            onSaved={(ptId) => {
+              refreshPendingCount();
+              setPrintTarget({ type: 'pt', id: ptId });
+            }}
+          />
+        )}
+
+        {tab === 'approvals' && (
+          <ApprovalsQueue
+            role={role}
+            onSwitchToManager={() => setRole('manager')}
+            onPrint={(type, id) => setPrintTarget({ type, id })}
+            onUpdated={refreshPendingCount}
           />
         )}
 

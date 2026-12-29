@@ -265,8 +265,8 @@ try {
       contract_no, member_id, consultant, reception_by,
       plan_category, pass_sessions_total, pass_sessions_used,
       lump_sum_fee, subtotal, vat_amount, total_contract_amount, paid_on_contract_date,
-      start_date, end_date, payment_method, status, signed_date
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      start_date, end_date, payment_method, status, approval_status, signed_date
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     '0923',
     Number(m4.lastInsertRowid),
@@ -284,6 +284,7 @@ try {
     '2027-03-15',
     'cash',
     'active',
+    'pending_approval',
     '2026-12-15'
   );
 
