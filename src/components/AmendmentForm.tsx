@@ -283,12 +283,12 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto pb-12">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="pb-4 border-b border-slate-100">
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
+          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
             MEMBERSHIP AMENDMENT FORM
           </span>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900">
             แบบฟอร์มแก้ไข / ต่ออายุ / พักสมาชิก (Membership Amendment)
           </h1>
         </div>
@@ -327,12 +327,12 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
       </div>
 
       {/* Amendment Type */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-        <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
+        <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
           รูปแบบที่ขอแก้ไข / AMENDMENT TYPE
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {(
             [
               { id: 'recommit', title: 'ต่ออายุสมาชิก (Recommit)', sub: 'ลิงก์ราคาตามแพ็กเกจอัตโนมัติ' },
@@ -674,7 +674,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
       </div>
 
       {/* Signatures */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <SignaturePad
             label="ลายเซ็นสมาชิก / Member Signature"
@@ -728,7 +728,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving

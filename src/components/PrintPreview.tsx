@@ -85,7 +85,8 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
           กำลังเตรียมเอกสาร PDF...
         </div>
       ) : (
-        <div className="print-sheet max-w-[210mm] mx-auto bg-white shadow-xl rounded-sm p-8 text-[11px] leading-snug text-slate-900">
+        <div className="overflow-x-auto pb-4">
+        <div className="print-sheet min-w-[680px] max-w-[210mm] mx-auto bg-white shadow-xl rounded-sm p-6 sm:p-8 text-[11px] leading-snug text-slate-900">
           {/* ── 1. MEMBERSHIP APPLICATION PDF ── */}
           {type === 'membership' && membershipData && (
             <div className="space-y-3">
@@ -811,6 +812,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               </div>
             </div>
           )}
+        </div>
         </div>
       )}
     </div>

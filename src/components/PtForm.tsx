@@ -224,26 +224,26 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header & Member */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
               PERSONAL TRAINING MEMBER AGREEMENT
             </span>
-            <h1 className="text-xl font-bold text-slate-900">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
               สัญญาซื้อแพ็กเกจครูฝึกส่วนตัว / Personal Training Agreement
             </h1>
           </div>
-          <div className="flex items-end gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setTierPopupOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
             >
               <Award className="w-4 h-4 text-[#E85349]" />
-              {coachTier === 'master_coach' ? 'Master Coach' : 'Personal Trainer'} (เปลี่ยน/ดูตารางราคา)
+              {coachTier === 'master_coach' ? 'Master Coach' : 'Personal Trainer'} (เปลี่ยน/ดูราคา)
             </button>
-            <div>
+            <div className="w-full sm:w-28">
               <label className="block text-[11px] font-semibold text-slate-500">
                 เลขที่สัญญา / No.
               </label>
@@ -251,7 +251,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                 type="text"
                 value={agreementNo}
                 onChange={(e) => setAgreementNo(e.target.value)}
-                className="mt-1 w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-bold text-[#E85349]"
+                className="mt-1 w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-bold text-[#E85349]"
               />
             </div>
           </div>
@@ -309,8 +309,8 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
       </div>
 
       {/* Package Selector */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-        <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
+        <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
           <span>
             โปรแกรมของคุณคือ / SELECT PT PACKAGE ({coachTier === 'master_coach' ? 'MASTER COACH' : 'PERSONAL TRAINER'})
           </span>
@@ -587,7 +587,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
       </div>
 
       {/* Terms & Signatures */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div>
           <h3 className="text-sm font-bold text-[#E85349] mb-2">
             เรื่องสำคัญเกี่ยวกับโปรแกรมครูฝึกส่วนตัวของคุณ / Important Terms
@@ -665,7 +665,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving

@@ -59,30 +59,95 @@ export default function App() {
     badge?: number;
   }[] = [
     { id: 'dashboard', label: 'หน้าหลัก', icon: LayoutDashboard },
-    { id: 'new-member', label: 'สมัครสมาชิกใหม่', icon: UserPlus },
-    { id: 'amendment', label: 'ต่ออายุ / Amend', icon: FileEdit },
+    { id: 'new-member', label: 'สมัครสมาชิก', icon: UserPlus },
+    { id: 'amendment', label: 'ต่ออายุ/Amend', icon: FileEdit },
     { id: 'pt', label: 'สัญญา PT', icon: Dumbbell },
     { id: 'approvals', label: 'รออนุมัติ', icon: ShieldCheck, badge: pendingCount },
-    { id: 'members', label: 'รายชื่อสมาชิก', icon: Users },
+    { id: 'members', label: 'สมาชิก', icon: Users },
   ];
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setPreselectMemberId(null);
-              setTab('dashboard');
-            }}
-            className="cursor-pointer shrink-0"
-          >
-            <EliteFitLogo compact />
-          </button>
+  const RoleSwitcher = () => (
+    <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+      <button
+        type="button"
+        onClick={() => setRole('staff')}
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
+          role === 'staff' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+        }`}
+      >
+        <UserCheck className="w-3.5 h-3.5" />
+        Admin
+      </button>
+      <button
+        type="button"
+        onClick={() => setRole('manager')}
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
+          role === 'manager' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500'
+        }`}
+      >
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+        Manager
+      </button>
+    </div>
+  );
 
-          <nav className="flex items-center gap-1 overflow-x-auto">
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 overflow-x-hidden">
+      {/* Responsive Header: 2 clean rows on mobile, 1 row on desktop */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6">
+          {/* Top Row (Mobile: Logo + Role Switcher | Desktop: Logo + Nav + Role Switcher) */}
+          <div className="h-14 md:h-16 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setPreselectMemberId(null);
+                setTab('dashboard');
+              }}
+              className="cursor-pointer shrink-0"
+            >
+              <EliteFitLogo compact />
+            </button>
+
+            {/* Desktop Nav */}
+            <nav className="hidden md:flex items-center gap-1">
+              {navItems.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setPreselectMemberId(null);
+                      setTab(item.id);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#E85349] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          active ? 'bg-white text-[#E85349]' : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <RoleSwitcher />
+          </div>
+
+          {/* Mobile Nav Row (full-width scrollable pills, never clips logo) */}
+          <nav className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 -mx-3 px-3 border-t border-slate-100 no-scrollbar">
             {navItems.map((item) => {
               const active = tab === item.id;
               return (
@@ -93,13 +158,13 @@ export default function App() {
                     setPreselectMemberId(null);
                     setTab(item.id);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#E85349] text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
                   }`}
                 >
-                  <item.icon className="w-4 h-4" />
+                  <item.icon className="w-3.5 h-3.5" />
                   <span>{item.label}</span>
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
@@ -114,35 +179,11 @@ export default function App() {
               );
             })}
           </nav>
-
-          {/* Role Switcher (Staff vs Manager) */}
-          <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-            <button
-              type="button"
-              onClick={() => setRole('staff')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                role === 'staff' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('manager')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                role === 'manager' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              Manager
-            </button>
-          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-4 sm:px-6 py-6">
+      <main className="flex-1 px-3 sm:px-6 py-4 sm:py-6">
         {tab === 'dashboard' && (
           <Dashboard
             onNavigate={(next) => {

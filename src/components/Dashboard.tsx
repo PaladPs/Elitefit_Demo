@@ -47,10 +47,10 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       {/* Hero / Quick Actions */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-6 text-white shadow-sm">
+      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-4 sm:p-6 text-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
               ELITEFIT Front-Desk Form System
             </h1>
             <p className="text-slate-300 text-sm mt-1">

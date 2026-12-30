@@ -86,7 +86,87 @@ export const MembersDirectory: React.FC<Props> = ({ onOpenAmendment, onOpenPt, o
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Mobile Card List */}
+      <div className="md:hidden space-y-3">
+        {loading && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-sm">
+            กำลังโหลดข้อมูล...
+          </div>
+        )}
+        {!loading && members.length === 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-sm">
+            ยังไม่มีข้อมูลสมาชิก — คลิก "สมัครสมาชิก" เพื่อเริ่มต้น
+          </div>
+        )}
+        {members.map((m) => (
+          <div
+            key={m.id}
+            onClick={() => openDetail(m.id)}
+            className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 active:bg-rose-50/40 cursor-pointer"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-bold text-slate-900 text-sm">
+                  {m.first_name} {m.last_name}
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  <span className="font-mono font-bold text-[#E85349]">{m.member_code}</span> •{' '}
+                  {m.mobile || '-'}
+                </div>
+              </div>
+              <span
+                className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                  m.latest_status === 'active'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : m.latest_status === 'frozen'
+                    ? 'bg-sky-50 text-sky-700'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {m.latest_status || 'active'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2">
+              <span className="font-semibold text-slate-700">{planLabel(m.latest_plan)}</span>
+              <span className="text-slate-500">
+                {m.latest_plan === 'gym_pass' && m.latest_pass_total
+                  ? `ใช้ไป ${m.latest_pass_used || 0}/${m.latest_pass_total} ครั้ง`
+                  : `หมดอายุ ${formatThaiDate(m.latest_end_date, true)}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => openDetail(m.id)}
+                className="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                ดูประวัติ / PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAmendment(m.id)}
+                className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700"
+              >
+                <FileEdit className="w-3.5 h-3.5" />
+                Amend
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPt(m.id)}
+                className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-rose-50 text-xs font-semibold text-[#E85349]"
+              >
+                <Dumbbell className="w-3.5 h-3.5" />
+                +PT
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
