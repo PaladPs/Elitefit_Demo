@@ -338,7 +338,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
           <button
             type="button"
             onClick={() => onSaved(savedResult.membershipId)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E85349] text-white font-semibold text-sm hover:bg-[#d64339] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] transition-colors cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             พิมพ์ใบสมัคร / Print PDF
@@ -361,7 +361,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EF5B2B]/10 text-[#EF5B2B] mb-1">
               NEW MEMBERSHIP APPLICATION
             </span>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
@@ -377,7 +377,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                 type="text"
                 value={memberCode}
                 onChange={(e) => setMemberCode(e.target.value)}
-                className="mt-1 w-full lg:w-32 px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-semibold text-[#E85349]"
+                className="mt-1 w-full lg:w-32 px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-semibold text-[#EF5B2B]"
               />
             </div>
             <div>
@@ -408,7 +408,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
         {/* Section 1: Member Info */}
         <div className="mt-5">
-          <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg mb-4">
+          <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg mb-4">
             1. ข้อมูลผู้สมัครสมาชิก / Member Information
           </div>
 
@@ -422,7 +422,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#E85349]/30 focus:border-[#E85349] outline-none"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#EF5B2B]/30 focus:border-[#EF5B2B] outline-none"
               />
             </div>
             <div>
@@ -434,7 +434,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                 type="text"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#E85349]/30 focus:border-[#E85349] outline-none"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#EF5B2B]/30 focus:border-[#EF5B2B] outline-none"
               />
             </div>
             <div className="md:col-span-2">
@@ -552,7 +552,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                   key={opt.key}
                   className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                     contactPrefs.includes(opt.key)
-                      ? 'bg-rose-50 border-[#E85349] text-[#E85349]'
+                      ? 'bg-rose-50 border-[#EF5B2B] text-[#EF5B2B]'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -560,7 +560,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                     type="checkbox"
                     checked={contactPrefs.includes(opt.key)}
                     onChange={() => toggleContactPref(opt.key)}
-                    className="accent-[#E85349]"
+                    className="accent-[#EF5B2B]"
                   />
                   {opt.label}
                 </label>
@@ -572,7 +572,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
       {/* Section 2: Membership Plan & Fees */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
-        <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg mb-4 flex flex-wrap items-center justify-between gap-2">
           <span>2. รายละเอียดการเป็นสมาชิก / Membership Details</span>
           <button
             type="button"
@@ -607,7 +607,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                   onClick={() => selectPlanCard(p.id)}
                   className={`text-left p-3 rounded-xl border-2 transition-all cursor-pointer ${
                     planCategory === p.id
-                      ? 'border-[#E85349] bg-rose-50/70'
+                      ? 'border-[#EF5B2B] bg-rose-50/70'
                       : 'border-slate-200 hover:border-slate-300 bg-white'
                   }`}
                 >
@@ -633,7 +633,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         onClick={() => setDurationMonths(m)}
                         className={`py-2.5 px-2 rounded-xl border-2 flex flex-col items-center justify-center min-h-[58px] transition-all cursor-pointer ${
                           durationMonths === m
-                            ? 'border-[#E85349] bg-[#E85349] text-white'
+                            ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                         }`}
                       >
@@ -664,7 +664,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         onClick={() => setFullAccessId(opt.id)}
                         className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                           active
-                            ? 'border-[#E85349] bg-[#E85349] text-white'
+                            ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                             : 'border-indigo-200 bg-white text-slate-800'
                         }`}
                       >
@@ -716,7 +716,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                       onClick={() => setPassSessionsTotal(n)}
                       className={`flex-1 py-2.5 rounded-xl font-bold text-sm border-2 transition-all cursor-pointer ${
                         passSessionsTotal === n
-                          ? 'border-[#E85349] bg-[#E85349] text-white'
+                          ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                           : 'border-amber-300 bg-white text-amber-900'
                       }`}
                     >
@@ -737,7 +737,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                       onClick={() => setCorporatePlanId(cp.id)}
                       className={`text-left px-3 py-2 rounded-xl border-2 text-xs font-semibold cursor-pointer ${
                         corporatePlanId === cp.id
-                          ? 'border-[#E85349] bg-[#E85349] text-white'
+                          ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                           : 'border-slate-200 bg-white text-slate-700'
                       }`}
                     >
@@ -787,7 +787,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                   type="checkbox"
                   checked={priceIncludesVat}
                   onChange={(e) => setPriceIncludesVat(e.target.checked)}
-                  className="accent-[#E85349]"
+                  className="accent-[#EF5B2B]"
                 />
                 รวม VAT 7% แล้ว
               </label>
@@ -882,7 +882,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
               </div>
               <div className="flex justify-between font-bold text-slate-900 text-base pt-1 border-t border-slate-100">
                 <span>ยอดรวมสัญญา / Total (incl. VAT)</span>
-                <span className="font-mono text-[#E85349]">{formatBaht(totalContractAmount)} ฿</span>
+                <span className="font-mono text-[#EF5B2B]">{formatBaht(totalContractAmount)} ฿</span>
               </div>
             </div>
 
@@ -932,7 +932,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
       {/* Section 3: Payment */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
-        <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
+        <div className="bg-[#EF5B2B] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
           3. การชำระเงิน / ชำระรายเดือนผ่านบัตรเครดิต (Payment & Optional Auto-Debit)
         </div>
 
@@ -949,7 +949,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
               onClick={() => setPaymentMethod(pm.id)}
               className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
                 paymentMethod === pm.id
-                  ? 'border-[#E85349] bg-rose-50 text-[#E85349]'
+                  ? 'border-[#EF5B2B] bg-rose-50 text-[#EF5B2B]'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -1020,7 +1020,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
       {/* Section 4: PAR-Q */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-3">
-        <div className="bg-[#E85349] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
+        <div className="bg-[#EF5B2B] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
           4. การประเมินสุขภาพทางด้านร่างกายเบื้องต้น / Health Screening (PAR-Q)
         </div>
         <div className="divide-y divide-slate-100">
@@ -1065,7 +1065,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
       {/* Section 5: Consent & Signatures */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="text-sm text-slate-700 bg-slate-50 rounded-xl p-3.5 border border-slate-200">
-          <strong className="text-[#E85349]">คำยินยอมสมาชิก :</strong>{' '}
+          <strong className="text-[#EF5B2B]">คำยินยอมสมาชิก :</strong>{' '}
           ผม/ดิฉันได้รับทราบและยอมรับถึงรายละเอียดของข้อกำหนดและเงื่อนไขทั้งหมดข้างต้นเป็นที่เรียบร้อยแล้ว
         </div>
 
@@ -1137,7 +1137,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
         <button
           type="submit"
           disabled={saving}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving
@@ -1185,7 +1185,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         setDurationMonths(m);
                         setPricePopupOpen(false);
                       }}
-                      className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#E85349] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
+                      className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#EF5B2B] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
                     >
                       <div>
                         <div className="font-bold text-slate-900">
@@ -1196,7 +1196,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-mono font-bold text-[#E85349]">
+                        <div className="font-mono font-bold text-[#EF5B2B]">
                           {sub.toLocaleString()} ฿ + VAT 7%
                         </div>
                         <div className="text-xs text-slate-500 font-mono">
@@ -1221,7 +1221,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         setFullAccessId(opt.id);
                         setPricePopupOpen(false);
                       }}
-                      className="w-full flex items-center justify-between p-3.5 rounded-xl border-2 border-slate-200 hover:border-[#E85349] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
+                      className="w-full flex items-center justify-between p-3.5 rounded-xl border-2 border-slate-200 hover:border-[#EF5B2B] hover:bg-rose-50/40 transition-all cursor-pointer text-left"
                     >
                       <div>
                         <div className="font-bold text-slate-900">
@@ -1234,7 +1234,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-mono font-bold text-[#E85349]">
+                        <div className="font-mono font-bold text-[#EF5B2B]">
                           {opt.priceBeforeVat.toLocaleString()} + VAT 7%
                         </div>
                         <div className="text-xs font-mono text-slate-500">
@@ -1281,10 +1281,10 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                       setCorporatePlanId(cp.id);
                       setPricePopupOpen(false);
                     }}
-                    className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#E85349] transition-all cursor-pointer text-left"
+                    className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#EF5B2B] transition-all cursor-pointer text-left"
                   >
                     <div className="font-bold text-slate-900">{cp.label} (สัญญา 1 ปี)</div>
-                    <div className="font-mono font-bold text-[#E85349]">
+                    <div className="font-mono font-bold text-[#EF5B2B]">
                       {cp.monthlyRate.toLocaleString()} ฿ / เดือน
                     </div>
                   </button>

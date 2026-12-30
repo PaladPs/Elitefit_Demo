@@ -235,7 +235,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
               const isPending = entry.item.approval_status === 'pending_approval';
               const badgeType =
                 entry.kind === 'membership'
-                  ? { text: 'ใบสมัครสมาชิก', cls: 'bg-rose-50 text-[#E85349]' }
+                  ? { text: 'ใบสมัครสมาชิก', cls: 'bg-rose-50 text-[#EF5B2B]' }
                   : entry.kind === 'amendment'
                   ? { text: 'Amendment', cls: 'bg-sky-50 text-sky-700' }
                   : { text: 'Personal Training', cls: 'bg-indigo-50 text-indigo-700' };
@@ -299,7 +299,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => openReview(entry)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85349] hover:bg-[#d64339] text-white text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EF5B2B] hover:bg-[#D94B1F] text-white text-xs font-bold cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         {isPending ? 'ตรวจสอบ / แก้ไข / อนุมัติ' : 'แก้ไขข้อมูล'}
@@ -359,7 +359,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     ยอดรวมสุทธิ (รวม VAT)
                   </label>
-                  <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#E85349]">
+                  <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#EF5B2B]">
                     {formatBaht(previewVat.total)} ฿
                   </div>
                 </div>

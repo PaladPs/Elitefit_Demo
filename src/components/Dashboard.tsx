@@ -47,7 +47,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       {/* Hero / Quick Actions */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-4 sm:p-6 text-white shadow-sm">
+      <div className="bg-gradient-to-br from-[#2F2A29] via-[#433B39] to-[#2F2A29] rounded-2xl p-4 sm:p-6 text-white shadow-sm border border-[#5A504E]/30">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
@@ -61,7 +61,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
             <button
               type="button"
               onClick={() => onNavigate('new-member')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E85349] hover:bg-[#d64339] text-white font-semibold text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF5B2B] hover:bg-[#D94B1F] text-white font-semibold text-sm transition-colors cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               สมัครสมาชิกใหม่
@@ -117,7 +117,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
             label: 'สมาชิกทั้งหมด / Total Members',
             value: stats.totalMembers,
             icon: Users,
-            color: 'bg-rose-50 text-[#E85349]',
+            color: 'bg-rose-50 text-[#EF5B2B]',
           },
           {
             label: 'สมาชิกที่ใช้งานอยู่ / Active',
@@ -161,7 +161,7 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
             <button
               type="button"
               onClick={() => onNavigate('members')}
-              className="text-xs font-semibold text-[#E85349] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#EF5B2B] hover:underline cursor-pointer"
             >
               ดูทั้งหมด
             </button>

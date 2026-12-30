@@ -73,7 +73,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] cursor-pointer"
         >
           <Printer className="w-4 h-4" />
           พิมพ์ / บันทึกเป็น PDF (Print / Save PDF)
@@ -112,11 +112,11 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                       </span>
                     </div>
                   </div>
-                  <div className="bg-[#E85349] text-white font-bold px-3 py-1 text-xs mt-2">
+                  <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1 text-xs mt-2">
                     ข้อมูลผู้เป็นสมาชิกสถานให้บริการออกกำลังกาย / MEMBER INFORMATION
                   </div>
                 </div>
-                <EliteFitLogo compact />
+                <EliteFitLogo stacked className="h-14" />
               </div>
 
               <div className="grid grid-cols-12 gap-y-1.5 gap-x-3 text-[11px]">
@@ -181,7 +181,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               </div>
 
               {/* Membership Details */}
-              <div className="bg-[#E85349] text-white font-bold px-3 py-1 text-xs flex justify-between">
+              <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1 text-xs flex justify-between">
                 <span>รายละเอียดการเป็นสมาชิก / MEMBERSHIP DETAILS</span>
                 <span className="font-normal text-[10px]">* รวมภาษีมูลค่าเพิ่ม 7% แล้ว</span>
               </div>
@@ -338,7 +338,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               </div>
 
               {/* Payment info */}
-              <div className="bg-[#E85349] text-white font-bold px-3 py-1 text-xs">
+              <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1 text-xs">
                 แบบฟอร์มสำหรับชำระค่าสมาชิก / PAYMENT DETAILS
               </div>
               <div className="border border-slate-300 px-3 py-2 flex flex-wrap gap-5 text-[11px]">
@@ -364,7 +364,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               </div>
 
               {/* PAR-Q */}
-              <div className="bg-[#E85349] text-white font-bold px-3 py-1 text-xs">
+              <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1 text-xs">
                 การประเมินสุขภาพทางด้านร่างกายเบื้องต้น / HEALTH SCREENING (PAR-Q)
               </div>
               <div className="space-y-1 text-[10px]">
@@ -384,7 +384,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               {/* Consent & Signatures */}
               <div className="pt-2 border-t border-slate-300">
                 <div className="text-[10px] mb-2">
-                  <strong className="text-[#E85349]">คำยินยอมสมาชิก :</strong>{' '}
+                  <strong className="text-[#EF5B2B]">คำยินยอมสมาชิก :</strong>{' '}
                   ผม/ดิฉันได้รับทราบและยอมรับถึงรายละเอียดของข้อกำหนดและเงื่อนไขทั้งหมดข้างต้นเป็นที่เรียบร้อยแล้ว
                 </div>
                 <div className="grid grid-cols-12 gap-4 items-end">
@@ -443,11 +443,11 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                       </span>
                     </div>
                   </div>
-                  <div className="bg-[#E85349] text-white font-bold px-3 py-1.5 text-sm">
+                  <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1.5 text-sm">
                     MEMBERSHIP AMENDMENT FORM
                   </div>
                 </div>
-                <EliteFitLogo compact />
+                <EliteFitLogo stacked className="h-14" />
               </div>
 
               <div className="space-y-3">
@@ -603,14 +603,14 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                   )}
                 </div>
                 <div className="text-right">
-                  <EliteFitLogo compact />
+                  <EliteFitLogo stacked className="h-14" />
                   <div className="font-mono font-bold text-sm mt-1">
                     № {ptData.ptAgreement.agreement_no}
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#E85349] text-white font-bold px-3 py-1.5 text-sm">
+              <div className="bg-[#EF5B2B] text-white font-bold px-3 py-1.5 text-sm">
                 PERSONAL TRAINING MEMBER AGREEMENT
               </div>
 
@@ -619,7 +619,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                 <div className="col-span-5 space-y-2">
                   <table className="w-full border-collapse border border-slate-400 text-[10px] text-center">
                     <thead>
-                      <tr className="bg-rose-50 text-[#E85349]">
+                      <tr className="bg-rose-50 text-[#EF5B2B]">
                         <th colSpan={3} className="border border-slate-400 py-1 font-bold">
                           สมาชิกใหม่
                         </th>
@@ -687,7 +687,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                 <div className="col-span-7">
                   <table className="w-full border-collapse border border-slate-400 text-[10px] text-center">
                     <thead>
-                      <tr className="bg-rose-50 text-[#E85349]">
+                      <tr className="bg-rose-50 text-[#EF5B2B]">
                         <th colSpan={4} className="border border-slate-400 py-1 font-bold">
                           สมาชิกปัจจุบัน
                         </th>
@@ -760,7 +760,7 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
 
               {/* Terms */}
               <div className="pt-1">
-                <div className="font-bold text-xs text-[#E85349] mb-1">
+                <div className="font-bold text-xs text-[#EF5B2B] mb-1">
                   เรื่องสำคัญเกี่ยวกับโปรแกรมครูฝึกส่วนตัวของคุณ
                 </div>
                 <ol className="list-decimal pl-4 space-y-1 text-[10px] text-slate-700 leading-snug">

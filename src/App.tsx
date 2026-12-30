@@ -123,7 +123,7 @@ export default function App() {
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#E85349] text-white shadow-xs'
+                        ? 'bg-[#EF5B2B] text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
@@ -132,7 +132,7 @@ export default function App() {
                     {item.badge !== undefined && item.badge > 0 && (
                       <span
                         className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                          active ? 'bg-white text-[#E85349]' : 'bg-amber-500 text-white'
+                          active ? 'bg-white text-[#EF5B2B]' : 'bg-amber-500 text-white'
                         }`}
                       >
                         {item.badge}
@@ -160,7 +160,7 @@ export default function App() {
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#E85349] text-white shadow-xs'
+                      ? 'bg-[#EF5B2B] text-white shadow-xs'
                       : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
                   }`}
                 >
@@ -169,7 +169,7 @@ export default function App() {
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                        active ? 'bg-white text-[#E85349]' : 'bg-amber-500 text-white'
+                        active ? 'bg-white text-[#EF5B2B]' : 'bg-amber-500 text-white'
                       }`}
                     >
                       {item.badge}

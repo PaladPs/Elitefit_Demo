@@ -49,7 +49,7 @@ export const MemberPicker: React.FC<Props> = ({ selectedMember, onSelect, presel
             setOpen(true);
           }}
           placeholder="พิมพ์รหัสสมาชิก, ชื่อ-นามสกุล, หรือเบอร์โทร (Search by ID, Name, Phone)..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#E85349]/30 focus:border-[#E85349]"
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#EF5B2B]/30 focus:border-[#EF5B2B]"
         />
         {open && results.length > 0 && (
           <div className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl divide-y divide-slate-100">
@@ -66,7 +66,7 @@ export const MemberPicker: React.FC<Props> = ({ selectedMember, onSelect, presel
                 <div>
                   <div className="font-semibold text-sm text-slate-900">
                     {m.first_name} {m.last_name}{' '}
-                    <span className="text-xs font-mono text-[#E85349] bg-rose-50 px-1.5 py-0.5 rounded ml-1">
+                    <span className="text-xs font-mono text-[#EF5B2B] bg-rose-50 px-1.5 py-0.5 rounded ml-1">
                       {m.member_code}
                     </span>
                   </div>

@@ -204,7 +204,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
           <button
             type="button"
             onClick={() => onSaved(savedRes.id)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E85349] text-white font-semibold text-sm hover:bg-[#d64339] cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             พิมพ์สัญญา PT / Print PDF
@@ -227,7 +227,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EF5B2B]/10 text-[#EF5B2B] mb-1">
               PERSONAL TRAINING MEMBER AGREEMENT
             </span>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
@@ -240,7 +240,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
               onClick={() => setTierPopupOpen(true)}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
             >
-              <Award className="w-4 h-4 text-[#E85349]" />
+              <Award className="w-4 h-4 text-[#EF5B2B]" />
               {coachTier === 'master_coach' ? 'Master Coach' : 'Personal Trainer'} (เปลี่ยน/ดูราคา)
             </button>
             <div className="w-full sm:w-28">
@@ -251,7 +251,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                 type="text"
                 value={agreementNo}
                 onChange={(e) => setAgreementNo(e.target.value)}
-                className="mt-1 w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-bold text-[#E85349]"
+                className="mt-1 w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-mono text-sm font-bold text-[#EF5B2B]"
               />
             </div>
           </div>
@@ -310,7 +310,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
 
       {/* Package Selector */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
-        <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
           <span>
             โปรแกรมของคุณคือ / SELECT PT PACKAGE ({coachTier === 'master_coach' ? 'MASTER COACH' : 'PERSONAL TRAINER'})
           </span>
@@ -319,7 +319,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
               type="button"
               onClick={() => setCoachTier('personal_trainer')}
               className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer ${
-                coachTier === 'personal_trainer' ? 'bg-white text-[#E85349]' : 'bg-white/20 text-white'
+                coachTier === 'personal_trainer' ? 'bg-white text-[#EF5B2B]' : 'bg-white/20 text-white'
               }`}
             >
               Personal Trainer
@@ -328,7 +328,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
               type="button"
               onClick={() => setCoachTier('master_coach')}
               className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer ${
-                coachTier === 'master_coach' ? 'bg-white text-[#E85349]' : 'bg-white/20 text-white'
+                coachTier === 'master_coach' ? 'bg-white text-[#EF5B2B]' : 'bg-white/20 text-white'
               }`}
             >
               Master Coach
@@ -339,7 +339,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* New Member */}
           <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E85349] border-b border-slate-200">
+            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#EF5B2B] border-b border-slate-200">
               สมาชิกใหม่ / New Member
             </div>
             <div className="p-2.5 space-y-2">
@@ -353,7 +353,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                     onClick={() => selectPreset('new_member', pkg)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all ${
                       active
-                        ? 'border-[#E85349] bg-[#E85349] text-white'
+                        ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -369,7 +369,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
 
           {/* Value Package */}
           <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E85349] border-b border-slate-200">
+            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#EF5B2B] border-b border-slate-200">
               VALUE PACKAGE ({coachTier === 'master_coach' ? 'Master' : 'PT'})
             </div>
             <div className="p-2.5 grid grid-cols-2 gap-2">
@@ -383,12 +383,12 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                     onClick={() => selectPreset('value', pkg)}
                     className={`px-3 py-2.5 rounded-lg border text-center cursor-pointer transition-all ${
                       active
-                        ? 'border-[#E85349] bg-[#E85349] text-white'
+                        ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <div className="font-bold text-sm">{pkg.sessions} ครั้ง</div>
-                    <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#E85349] font-semibold'}`}>
+                    <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#EF5B2B] font-semibold'}`}>
                       {price.toLocaleString()} ฿
                     </div>
                     <div className={`text-[10px] ${active ? 'text-rose-100' : 'text-slate-400'}`}>
@@ -402,7 +402,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
 
           {/* Freedom Package */}
           <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E85349] border-b border-slate-200">
+            <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#EF5B2B] border-b border-slate-200">
               FREEDOM PACKAGE ({coachTier === 'master_coach' ? 'Master' : 'PT'})
             </div>
             <div className="p-2.5 grid grid-cols-2 gap-2">
@@ -416,12 +416,12 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                     onClick={() => selectPreset('freedom', pkg)}
                     className={`px-3 py-2.5 rounded-lg border text-center cursor-pointer transition-all ${
                       active
-                        ? 'border-[#E85349] bg-[#E85349] text-white'
+                        ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <div className="font-bold text-sm">{pkg.sessions} ครั้ง</div>
-                    <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#E85349] font-semibold'}`}>
+                    <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#EF5B2B] font-semibold'}`}>
                       {price.toLocaleString()} ฿
                     </div>
                     <div className={`text-[10px] ${active ? 'text-rose-100' : 'text-slate-400'}`}>
@@ -565,7 +565,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               รวม VAT 7% (สุทธิ)
             </label>
-            <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#E85349]">
+            <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#EF5B2B]">
               {formatBaht(totalPrice)} ฿
             </div>
           </div>
@@ -589,7 +589,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
       {/* Terms & Signatures */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div>
-          <h3 className="text-sm font-bold text-[#E85349] mb-2">
+          <h3 className="text-sm font-bold text-[#EF5B2B] mb-2">
             เรื่องสำคัญเกี่ยวกับโปรแกรมครูฝึกส่วนตัวของคุณ / Important Terms
           </h3>
           <ol className="list-decimal pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
@@ -665,7 +665,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
         <button
           type="submit"
           disabled={saving}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] disabled:opacity-60 shadow-sm cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving
@@ -711,13 +711,13 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
                     }}
                     className={`rounded-2xl border-2 p-4 cursor-pointer transition-all ${
                       selected
-                        ? 'border-[#E85349] bg-rose-50/40 shadow-sm'
-                        : 'border-slate-200 hover:border-[#E85349]/60'
+                        ? 'border-[#EF5B2B] bg-rose-50/40 shadow-sm'
+                        : 'border-slate-200 hover:border-[#EF5B2B]/60'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-3">
                       <span className="font-extrabold text-base text-slate-900">{info.label}</span>
-                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#E85349] text-white">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#EF5B2B] text-white">
                         เลือก {info.label}
                       </span>
                     </div>

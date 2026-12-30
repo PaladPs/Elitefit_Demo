@@ -2,43 +2,41 @@ import React from 'react';
 
 interface Props {
   compact?: boolean;
+  stacked?: boolean;
   className?: string;
 }
 
-export const EliteFitLogo: React.FC<Props> = ({ compact = false, className = '' }) => {
+export const EliteFitLogo: React.FC<Props> = ({
+  compact = false,
+  stacked = false,
+  className = '',
+}) => {
+  if (stacked) {
+    return (
+      <img
+        src="/elitefit-logo.png"
+        alt="ELITEFIT"
+        className={`h-16 w-auto object-contain select-none ${className}`}
+      />
+    );
+  }
+
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      <svg
-        width={compact ? 34 : 46}
-        height={compact ? 30 : 40}
-        viewBox="0 0 64 56"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M6 28L26 8L34 16L20 30L34 44L26 52L6 32V28Z"
-          fill="#E85349"
-        />
-        <path
-          d="M26 24L42 8L50 16L36 30L50 44L42 52L26 36V24Z"
-          fill="#8E9399"
-        />
-        <path
-          d="M44 26L58 12V24L50 32L58 40V52L44 38V26Z"
-          fill="#E85349"
-        />
-      </svg>
+    <div className={`inline-flex items-center gap-2 select-none ${className}`}>
+      <img
+        src="/elitefit-mark.png"
+        alt="ELITEFIT"
+        className={compact ? 'h-7 w-auto object-contain' : 'h-9 w-auto object-contain'}
+      />
       <div className="leading-none">
         <div
-          className={`font-extrabold tracking-wider ${
-            compact ? 'text-lg' : 'text-2xl'
-          }`}
+          className={`tracking-wider ${compact ? 'text-lg' : 'text-2xl'}`}
         >
-          <span className="text-slate-600">ELITE</span>
-          <span className="text-[#E85349]">FIT</span>
+          <span className="font-normal text-[#5A504E]">ELITE</span>
+          <span className="font-extrabold text-[#EF5B2B]">FIT</span>
         </div>
         {!compact && (
-          <div className="text-[10px] font-medium tracking-widest text-slate-400 uppercase mt-0.5">
+          <div className="text-[10px] font-medium tracking-widest text-[#5A504E]/70 uppercase mt-0.5">
             Member System
           </div>
         )}

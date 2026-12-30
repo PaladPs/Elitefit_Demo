@@ -259,7 +259,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           <button
             type="button"
             onClick={() => onSaved(savedRes.id)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E85349] text-white font-semibold text-sm hover:bg-[#d64339] cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             พิมพ์แบบฟอร์ม / Print PDF
@@ -285,7 +285,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
     <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto pb-12">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="pb-4 border-b border-slate-100">
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E85349]/10 text-[#E85349] mb-1">
+          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EF5B2B]/10 text-[#EF5B2B] mb-1">
             MEMBERSHIP AMENDMENT FORM
           </span>
           <h1 className="text-lg sm:text-xl font-bold text-slate-900">
@@ -328,7 +328,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
 
       {/* Amendment Type */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
-        <div className="bg-[#E85349] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
+        <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
           รูปแบบที่ขอแก้ไข / AMENDMENT TYPE
         </div>
 
@@ -349,7 +349,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
               onClick={() => setAmendmentType(t.id)}
               className={`text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
                 amendmentType === t.id
-                  ? 'border-[#E85349] bg-rose-50/70'
+                  ? 'border-[#EF5B2B] bg-rose-50/70'
                   : 'border-slate-200 hover:border-slate-300 bg-white'
               }`}
             >
@@ -621,7 +621,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               ยอดรวมสุทธิ / Total (บาท)
             </label>
-            <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#E85349]">
+            <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-sm font-mono font-bold text-[#EF5B2B]">
               {formatBaht(totalAmount)} ฿
             </div>
           </div>
@@ -656,7 +656,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
                 <button
                   type="button"
                   onClick={autoFillDetails}
-                  className="text-xs font-semibold text-[#E85349] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#EF5B2B] hover:underline cursor-pointer"
                 >
                   + สร้างข้อความรายละเอียดอัตโนมัติ (Auto-fill details)
                 </button>
@@ -728,7 +728,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         <button
           type="submit"
           disabled={saving}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#E85349] text-white font-bold text-sm hover:bg-[#d64339] disabled:opacity-60 shadow-sm cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] disabled:opacity-60 shadow-sm cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving
