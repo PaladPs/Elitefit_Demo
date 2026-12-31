@@ -223,6 +223,9 @@ export default function App() {
               refreshPendingCount();
               setPrintTarget({ type: 'pt', id: ptId });
             }}
+            onPrintMembership={(membershipId) => {
+              setPrintTarget({ type: 'membership', id: membershipId });
+            }}
           />
         )}
 

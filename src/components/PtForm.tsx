@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Printer, Save, X } from 'lucide-react';
+import { Award, CheckCircle2, Gift, Printer, Save, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { CoachTier, Member, UserRole } from '../types';
 import {
@@ -20,11 +20,24 @@ interface Props {
   role: UserRole;
   preselectMemberId?: number | null;
   onSaved: (ptId: number) => void;
+  onPrintMembership?: (membershipId: number) => void;
 }
 
-export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) => {
+export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPrintMembership }) => {
+  const [memberMode, setMemberMode] = useState<'existing' | 'new'>('existing');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [agreementNo, setAgreementNo] = useState('');
+
+  // New walk-in member fields (for first-time PT purchase without Member ID yet)
+  const [newMemberCode, setNewMemberCode] = useState('');
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newLastName, setNewLastName] = useState('');
+  const [newMobile, setNewMobile] = useState('');
+  const [newNationalId, setNewNationalId] = useState('');
+  const [newGender, setNewGender] = useState('ชาย');
+  const [newDob, setNewDob] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+  const [includeFreeMember, setIncludeFreeMember] = useState(true);
 
   // Coach Tier Pop-up (Personal Trainer vs Master Coach)
   const [coachTier, setCoachTier] = useState<CoachTier>('personal_trainer');
@@ -66,12 +79,18 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
     id: number;
     agreementNo: string;
     approvalStatus: string;
+    memberCode?: string | null;
+    membershipId?: number | null;
+    contractNo?: string | null;
   } | null>(null);
 
   useEffect(() => {
     api
       .getNextCodes()
-      .then((c) => setAgreementNo(c.ptAgreementNo))
+      .then((c) => {
+        setAgreementNo(c.ptAgreementNo);
+        setNewMemberCode(c.memberCode);
+      })
       .catch(() => {});
   }, []);
 
@@ -125,11 +144,18 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
     setDurationDays(pkg.days);
   };
 
+  const autoFreeMonths =
+    sessionsTotal >= 50 ? 5 : sessionsTotal >= 30 ? 3 : sessionsTotal >= 20 ? 2 : 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!selectedMember) {
-      setError('กรุณาเลือกสมาชิกก่อน / Please select a member first');
+    if (memberMode === 'existing' && !selectedMember) {
+      setError('กรุณาเลือกสมาชิกก่อน หรือสลับเป็น "ลูกค้าใหม่ (ยังไม่มีรหัส)"');
+      return;
+    }
+    if (memberMode === 'new' && (!newFirstName.trim() || !newLastName.trim())) {
+      setError('กรุณากรอกชื่อและนามสกุลลูกค้าใหม่ / Please enter first and last name');
       return;
     }
 
@@ -137,9 +163,8 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
 
     setSaving(true);
     try {
-      const res = await api.createPtAgreement({
+      const payload: Record<string, unknown> = {
         agreement_no: agreementNo,
-        member_id: selectedMember.id,
         coach_tier: coachTier,
         trainer1_name: trainer1Name,
         trainer1_grading: trainer1Grading,
@@ -166,7 +191,25 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
         member_signature: memberSignature || null,
         manager_signature: role === 'manager' ? managerSignature || null : null,
         signed_date: signedDate,
-      });
+      };
+
+      if (memberMode === 'existing' && selectedMember) {
+        payload.member_id = selectedMember.id;
+      } else {
+        payload.new_member = {
+          member_code: newMemberCode,
+          first_name: newFirstName,
+          last_name: newLastName,
+          mobile: newMobile,
+          national_id: newNationalId,
+          gender: newGender,
+          dob: newDob || null,
+          address: newAddress,
+        };
+        payload.free_membership_months = includeFreeMember ? autoFreeMonths : 0;
+      }
+
+      const res = await api.createPtAgreement(payload);
       setSavedRes(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save PT agreement');
@@ -187,7 +230,18 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
           </h2>
           <p className="text-sm text-slate-500 mt-1">
             Agreement No. <span className="font-mono font-bold">#{savedRes.agreementNo}</span>
+            {savedRes.memberCode && (
+              <>
+                {' '}• เปิดรหัสสมาชิกใหม่{' '}
+                <span className="font-mono font-bold text-[#EF5B2B]">{savedRes.memberCode}</span>
+              </>
+            )}
           </p>
+          {savedRes.contractNo && (
+            <div className="mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              🎁 สร้างสัญญาฟรีสมาชิก Gym Unlimited (#{savedRes.contractNo} — 0 บาท) ให้อัตโนมัติแล้ว!
+            </div>
+          )}
           <div className="mt-2">
             {savedRes.approvalStatus === 'pending_approval' ? (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
@@ -207,8 +261,18 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            พิมพ์สัญญา PT / Print PDF
+            พิมพ์สัญญา PT / Print PT PDF
           </button>
+          {savedRes.membershipId && onPrintMembership && (
+            <button
+              type="button"
+              onClick={() => onPrintMembership(savedRes.membershipId!)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              พิมพ์ใบสมัครฟรีสมาชิก (0 ฿)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -257,11 +321,158 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) =>
           </div>
         </div>
 
-        <MemberPicker
-          selectedMember={selectedMember}
-          onSelect={setSelectedMember}
-          preselectId={preselectMemberId}
-        />
+        {/* Existing Member vs New First-Time PT Customer Toggle */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMemberMode('existing')}
+              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer transition-all ${
+                memberMode === 'existing'
+                  ? 'border-[#EF5B2B] bg-rose-50/70 text-[#EF5B2B]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              สมาชิกเดิม (มีรหัสสมาชิกแล้ว)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMemberMode('new')}
+              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer transition-all ${
+                memberMode === 'new'
+                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <UserPlus className="w-4 h-4" />
+              ลูกค้าใหม่ (ซื้อ PT ครั้งแรก ยังไม่มีรหัส)
+            </button>
+          </div>
+
+          {memberMode === 'existing' ? (
+            <MemberPicker
+              selectedMember={selectedMember}
+              onSelect={setSelectedMember}
+              preselectId={preselectMemberId}
+            />
+          ) : (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-emerald-900">
+                  เปิดรหัสสมาชิกใหม่พร้อมซื้อแพ็กเกจ PT / Register New Walk-in Member
+                </div>
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-slate-500">รหัสสมาชิกใหม่:</span>
+                  <input
+                    type="text"
+                    value={newMemberCode}
+                    onChange={(e) => setNewMemberCode(e.target.value)}
+                    className="w-28 px-2 py-1 rounded-lg border border-emerald-300 bg-white font-mono font-bold text-[#EF5B2B]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    ชื่อ / First Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={newFirstName}
+                    onChange={(e) => setNewFirstName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    นามสกุล / Last Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={newLastName}
+                    onChange={(e) => setNewLastName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    เบอร์มือถือ / Mobile
+                  </label>
+                  <input
+                    type="tel"
+                    value={newMobile}
+                    onChange={(e) => setNewMobile(e.target.value)}
+                    placeholder="08X-XXX-XXXX"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    บัตรประชาชน / National ID
+                  </label>
+                  <input
+                    type="text"
+                    value={newNationalId}
+                    onChange={(e) => setNewNationalId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">เพศ</label>
+                  <select
+                    value={newGender}
+                    onChange={(e) => setNewGender(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  >
+                    <option value="ชาย">ชาย / Male</option>
+                    <option value="หญิง">หญิง / Female</option>
+                    <option value="อื่นๆ">อื่นๆ / Other</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    วันเกิด (พ.ศ.) / Date of Birth
+                  </label>
+                  <ThaiDatePicker value={newDob} onChange={setNewDob} minYearBE={2480} maxYearBE={2570} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">ที่อยู่</label>
+                  <input
+                    type="text"
+                    value={newAddress}
+                    onChange={(e) => setNewAddress(e.target.value)}
+                    placeholder="ที่อยู่ลูกค้า"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+              </div>
+
+              {autoFreeMonths > 0 && (
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-100/80 border border-emerald-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeFreeMember}
+                    onChange={(e) => setIncludeFreeMember(e.target.checked)}
+                    className="mt-0.5 accent-emerald-600"
+                  />
+                  <div className="text-xs text-emerald-950">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <Gift className="w-4 h-4 text-emerald-700" />
+                      แถมฟรีสมาชิก Gym Unlimited {autoFreeMonths} เดือน (ราคา 0 บาท) อัตโนมัติ!
+                    </div>
+                    <div className="text-emerald-800 mt-0.5">
+                      สำหรับลูกค้าใหม่ซื้อ PT {sessionsTotal} ชั่วโมงครั้งแรก (20 ชม. = 2 เดือน • 30 ชม. = 3 เดือน • 50 ชม. = 5 เดือน)
+                    </div>
+                  </div>
+                </label>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
           <div>

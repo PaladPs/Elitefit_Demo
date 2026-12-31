@@ -107,7 +107,14 @@ export const api = {
     request<{ ptAgreement: PtAgreement; member: Member }>(`/api/pt-agreements/${id}`),
 
   createPtAgreement: (payload: Record<string, unknown>) =>
-    request<{ id: number; agreementNo: string; approvalStatus: string }>('/api/pt-agreements', {
+    request<{
+      id: number;
+      agreementNo: string;
+      approvalStatus: string;
+      memberCode?: string | null;
+      membershipId?: number | null;
+      contractNo?: string | null;
+    }>('/api/pt-agreements', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

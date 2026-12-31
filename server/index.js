@@ -612,14 +612,94 @@ app.get('/api/pt-agreements/:id', (req, res) => {
 
 app.post('/api/pt-agreements', (req, res) => {
   const p = req.body;
-  if (!p.member_id || !p.package_name || !p.sessions_total) {
-    return res.status(400).json({ error: 'member_id, package_name, and sessions_total are required' });
+  if ((!p.member_id && !p.new_member) || !p.package_name || !p.sessions_total) {
+    return res
+      .status(400)
+      .json({ error: 'member_id (or new_member), package_name, and sessions_total are required' });
   }
 
   const agreementNo = (p.agreement_no || '').trim() || getNextPtAgreementNo();
   const approvalStatus = p.approval_status || 'pending_approval';
 
   try {
+    db.exec('BEGIN');
+
+    let memberId = p.member_id ? Number(p.member_id) : null;
+    let createdMemberCode = null;
+    let createdMembershipId = null;
+    let createdContractNo = null;
+
+    if (!memberId && p.new_member) {
+      const nm = p.new_member;
+      if (!nm.first_name || !nm.last_name) {
+        throw new Error('กรุณากรอกชื่อและนามสกุลลูกค้าใหม่ / First and last name are required');
+      }
+      createdMemberCode = (nm.member_code || '').trim() || getNextMemberCode();
+      const mRes = db
+        .prepare(`
+          INSERT INTO members (
+            member_code, first_name, last_name, dob, gender, national_id,
+            mobile, address, email, contact_prefs, parq_answers
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          createdMemberCode,
+          nm.first_name.trim(),
+          nm.last_name.trim(),
+          nm.dob || null,
+          nm.gender || null,
+          nm.national_id || null,
+          nm.mobile || null,
+          nm.address || null,
+          nm.email || null,
+          JSON.stringify(['mobile']),
+          JSON.stringify([false, false, false, false, false, false, false])
+        );
+      memberId = Number(mRes.lastInsertRowid);
+
+      // Auto-create 0-Baht Free Gym Unlimited membership when buying 20/30/50h PT for the first time
+      const freeMonths = Number(p.free_membership_months || 0);
+      if (freeMonths > 0) {
+        createdContractNo = getNextContractNo();
+        const startIso = p.purchase_date || new Date().toISOString().slice(0, 10);
+        const endDateObj = new Date(startIso + 'T00:00:00');
+        endDateObj.setMonth(endDateObj.getMonth() + freeMonths);
+        const endIso = Number.isNaN(endDateObj.getTime())
+          ? null
+          : endDateObj.toISOString().slice(0, 10);
+
+        const msRes = db
+          .prepare(`
+            INSERT INTO memberships (
+              contract_no, member_id, consultant, reception_by, manager_name,
+              plan_category, duration_months, free_pt_hours,
+              prorated_fee, monthly_fee, lump_sum_fee, health_check_fee,
+              subtotal, vat_amount, total_contract_amount, paid_on_contract_date,
+              installment_count, installment_note, start_date, end_date,
+              payment_method, status, approval_status, member_signature, manager_signature, signed_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 1, ?, ?, ?, 'transfer', 'active', ?, ?, ?, ?)
+          `)
+          .run(
+            createdContractNo,
+            memberId,
+            p.consultant || null,
+            p.reception_by || null,
+            p.manager_name || null,
+            'free_pt_member',
+            freeMonths,
+            Number(p.sessions_total),
+            `ฟรีสมาชิก Gym Unlimited ${freeMonths} เดือน จากการซื้อ PT ครั้งแรก ${p.sessions_total} ชม. (0 บาท)`,
+            startIso,
+            endIso,
+            approvalStatus,
+            p.member_signature || null,
+            p.manager_signature || null,
+            p.signed_date || startIso
+          );
+        createdMembershipId = Number(msRes.lastInsertRowid);
+      }
+    }
+
     const result = db
       .prepare(`
         INSERT INTO pt_agreements (
@@ -634,7 +714,7 @@ app.post('/api/pt-agreements', (req, res) => {
       `)
       .run(
         agreementNo,
-        Number(p.member_id),
+        memberId,
         p.coach_tier || 'personal_trainer',
         p.trainer1_name || null,
         p.trainer1_grading || null,
@@ -664,8 +744,18 @@ app.post('/api/pt-agreements', (req, res) => {
         p.signed_date || new Date().toISOString().slice(0, 10)
       );
 
-    res.status(201).json({ id: Number(result.lastInsertRowid), agreementNo, approvalStatus });
+    db.exec('COMMIT');
+
+    res.status(201).json({
+      id: Number(result.lastInsertRowid),
+      agreementNo,
+      approvalStatus,
+      memberCode: createdMemberCode,
+      membershipId: createdMembershipId,
+      contractNo: createdContractNo,
+    });
   } catch (err) {
+    db.exec('ROLLBACK');
     res.status(400).json({ error: err.message });
   }
 });
