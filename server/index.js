@@ -465,10 +465,10 @@ app.post('/api/amendments', (req, res) => {
           member_id, membership_id, amendment_type, other_label,
           effective_date, new_plan_category, new_duration_months,
           freeze_days, freeze_start_date, freeze_end_date, previous_end_date, new_end_date,
-          fee_before_vat, vat_amount, total_amount, paid_date,
+          fee_before_vat, vat_amount, total_amount, installment_count, installment_note, paid_date,
           card_brand, cardholder_name, card_last4, card_expiry, monthly_charge_amount,
           details, processed_by, approval_status, member_signature, manager_signature, signed_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         Number(a.member_id),
@@ -486,6 +486,8 @@ app.post('/api/amendments', (req, res) => {
         Number(a.fee_before_vat || 0),
         Number(a.vat_amount || 0),
         Number(a.total_amount || 0),
+        Number(a.installment_count || 1),
+        a.installment_note || null,
         a.paid_date || null,
         a.card_brand || null,
         a.cardholder_name || null,

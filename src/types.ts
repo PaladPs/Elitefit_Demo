@@ -102,6 +102,8 @@ export interface Amendment {
   fee_before_vat: number;
   vat_amount: number;
   total_amount: number;
+  installment_count?: number;
+  installment_note?: string | null;
   paid_date: string | null;
   card_brand: string | null;
   cardholder_name: string | null;
@@ -187,10 +189,11 @@ export interface FullAccessOption {
 
 export const FULL_ACCESS_PT_OPTIONS: FullAccessOption[] = [
   { id: '1m', label: '1 เดือน (1 Month)', months: 1, times: null, priceBeforeVat: 3000, maxInstallments: 1 },
-  { id: '3m', label: '3 เดือน (3 Months)', months: 3, times: null, priceBeforeVat: 7500, maxInstallments: 2 },
+  { id: '3m', label: '3 เดือน (3 Months)', months: 3, times: null, priceBeforeVat: 7500, maxInstallments: 1 },
   { id: '6m', label: '6 เดือน (6 Months)', months: 6, times: null, priceBeforeVat: 13500, maxInstallments: 2 },
   { id: '12m', label: '12 เดือน (12 Months)', months: 12, times: null, priceBeforeVat: 24000, maxInstallments: 4 },
   { id: '10t', label: '10 ครั้ง (10 Times)', months: null, times: 10, priceBeforeVat: 3000, maxInstallments: 1 },
+  { id: '20t', label: '20 ครั้ง (20 Times)', months: null, times: 20, priceBeforeVat: 5500, maxInstallments: 1 },
 ];
 
 export const CORPORATE_PLANS = [

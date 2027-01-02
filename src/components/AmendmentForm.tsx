@@ -10,6 +10,7 @@ import {
   calcVat,
   formatBaht,
   formatThaiDate,
+  getMembershipInstallmentOptions,
   planLabel,
   todayIso,
 } from '../types';
@@ -52,6 +53,8 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
 
   // Fees (auto-linked, still editable!)
   const [feeBeforeVat, setFeeBeforeVat] = useState<string>('');
+  const [installmentCount, setInstallmentCount] = useState<number>(1);
+  const [installmentNote, setInstallmentNote] = useState<string>('');
   const [paidDate, setPaidDate] = useState(todayIso());
 
   // Payment update fields
@@ -153,6 +156,34 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
   const feeNum = parseFloat(feeBeforeVat) || 0;
   const { vat: vatAmount, total: totalAmount } = calcVat(feeNum);
 
+  const allowedInstallments =
+    amendmentType === 'recommit'
+      ? getMembershipInstallmentOptions(
+          newPlanCategory,
+          newPlanCategory === 'full_access_plus_pt'
+            ? FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId)?.months ?? null
+            : newDurationMonths,
+          fullAccessId
+        )
+      : [1];
+
+  useEffect(() => {
+    if (!allowedInstallments.includes(installmentCount)) {
+      setInstallmentCount(1);
+    }
+  }, [amendmentType, newPlanCategory, newDurationMonths, fullAccessId]);
+
+  useEffect(() => {
+    if (amendmentType === 'recommit' && installmentCount > 1 && totalAmount > 0) {
+      const per = Math.round((totalAmount / installmentCount) * 100) / 100;
+      setInstallmentNote(
+        `แบ่งชำระ ${installmentCount} งวด (งวดละ ${formatBaht(per)} บาท รวม VAT 7%)`
+      );
+    } else {
+      setInstallmentNote('');
+    }
+  }, [amendmentType, installmentCount, totalAmount]);
+
   const autoFillDetails = () => {
     if (amendmentType === 'freeze') {
       const durText =
@@ -163,10 +194,11 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           `Membership Expiration Date from ${formatThaiDate(previousEndDate, true)} to ${formatThaiDate(newEndDate, true)}`
       );
     } else if (amendmentType === 'recommit') {
+      const instLine = installmentNote ? `\n${installmentNote}` : '';
       setDetails(
         `${otherLabel}. Eff: ${formatThaiDate(effectiveDate, true)}\n` +
           `Start contract on: ${formatThaiDate(effectiveDate, true)}   Exp: ${formatThaiDate(newEndDate, true)}\n` +
-          `Already Paid on: ${formatThaiDate(paidDate, true)}   ${formatBaht(totalAmount)} บาท (incl. VAT 7%)`
+          `Paid on: ${formatThaiDate(paidDate, true)}   ${formatBaht(totalAmount)} บาท (incl. VAT 7%)${instLine}`
       );
     }
   };
@@ -212,6 +244,8 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         fee_before_vat: feeNum,
         vat_amount: vatAmount,
         total_amount: totalAmount,
+        installment_count: amendmentType === 'recommit' ? installmentCount : 1,
+        installment_note: amendmentType === 'recommit' ? installmentNote : null,
         paid_date: paidDate || null,
         card_brand: cardBrand || null,
         cardholder_name: cardholderName || null,
@@ -339,7 +373,6 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
               { id: 'freeze', title: 'พักสมาชิก (Freeze)', sub: 'ระบุจำนวนวัน หรือ เดือน + ยืดวันหมดอายุ' },
               { id: 'upgrade', title: 'ยกระดับสถานภาพ (Upgrade)', sub: 'กรอกยอดส่วนต่างเอง' },
               { id: 'change_plan', title: 'เปลี่ยนประเภท (Change Plan)', sub: 'เปลี่ยนแพ็กเกจสมาชิก' },
-              { id: 'payment_update', title: 'อัพเดตการชำระเงิน', sub: 'Change/Update payment detail' },
               { id: 'other', title: 'อื่นๆ (Other)', sub: 'ระบุรายละเอียดเพิ่มเติม' },
             ] as const
           ).map((t) => (
@@ -380,7 +413,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
                 >
                   <option value="gym_only">Gym Only (990 – 1,190/ด.)</option>
                   <option value="gym_unlimited">Gym Unlimited (1,290 – 1,490/ด.)</option>
-                  <option value="full_access_plus_pt">Full Access Plus PT (1/3/6/12M หรือ 10 ครั้ง)</option>
+                  <option value="full_access_plus_pt">Full Access Plus PT (1/3/6/12M หรือ 10/20 ครั้ง)</option>
                   <option value="corporate">Corporate</option>
                 </select>
               </div>
@@ -597,6 +630,40 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         )}
 
         {/* Fee & VAT row — auto-linked and editable */}
+        {amendmentType === 'recommit' && allowedInstallments.length > 1 && (
+          <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-indigo-900">
+                รูปแบบการชำระเงิน / เลือกผ่อนชำระต่ออายุ (Installment)
+              </div>
+              <div className="text-[11px] text-indigo-700">
+                3 เดือน ผ่อนได้ 2 งวด • 6 เดือน ผ่อนได้ 3 งวด • 12 เดือน ผ่อนได้ 6 งวด
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {allowedInstallments.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setInstallmentCount(n)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                    installmentCount === n
+                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                      : 'bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-50'
+                  }`}
+                >
+                  {n === 1 ? 'ชำระเต็มจำนวน (1 งวด)' : `ผ่อนชำระ ${n} งวด`}
+                </button>
+              ))}
+            </div>
+            {installmentNote && (
+              <div className="w-full text-xs font-semibold text-indigo-900 bg-white rounded-lg px-3 py-1.5 border border-indigo-200">
+                {installmentNote}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1">

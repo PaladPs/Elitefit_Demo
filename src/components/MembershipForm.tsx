@@ -595,7 +595,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                 [
                   { id: 'gym_only', title: 'Gym Only', sub: '990 – 1,190 ฿/เดือน' },
                   { id: 'gym_unlimited', title: 'Gym Unlimited', sub: '1,290 – 1,490 ฿/เดือน' },
-                  { id: 'full_access_plus_pt', title: 'Full Access Plus PT', sub: '1/3/6/12 เดือน หรือ 10 ครั้ง' },
+                  { id: 'full_access_plus_pt', title: 'Full Access Plus PT', sub: '1/3/6/12 เดือน หรือ 10/20 ครั้ง' },
                   { id: 'free_pt_member', title: 'ฟรีสมาชิก (ซื้อ PT ครั้งแรก)', sub: '20/30/50 ชม. → ฟรี 2/3/5 เดือน (0 ฿)' },
                   { id: 'gym_pass', title: 'Gym Pass', sub: 'รายครั้ง 5 หรือ 10 ครั้ง' },
                   { id: 'corporate', title: 'Corporate (1 ปี)', sub: '11,000 – 15,000 ฿/เดือน' },
@@ -886,33 +886,17 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ชำระจริงวันทำสัญญา (งวดที่ 1)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={paidOnContractDate}
-                  onChange={(e) => setPaidOnContractDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  วันเรียกเก็บเงินทุกวันที่
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={31}
-                  value={firstBillingDay}
-                  onChange={(e) => setFirstBillingDay(e.target.value)}
-                  placeholder="เช่น 13"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                ชำระจริงวันทำสัญญา (งวดที่ 1)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={paidOnContractDate}
+                onChange={(e) => setPaidOnContractDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-emerald-700"
+              />
             </div>
 
             <div>
@@ -932,8 +916,8 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
       {/* Section 3: Payment */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
-        <div className="bg-[#EF5B2B] text-white text-sm font-bold px-3.5 py-1.5 rounded-lg">
-          3. การชำระเงิน / ชำระรายเดือนผ่านบัตรเครดิต (Payment & Optional Auto-Debit)
+        <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
+          3. รูปแบบการชำระเงิน / Payment Method
         </div>
 
         <div className="flex flex-wrap gap-2.5">
@@ -941,7 +925,6 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
             { id: 'transfer', label: 'โอนเงิน / QR Transfer' },
             { id: 'cash', label: 'เงินสด / Cash' },
             { id: 'credit_card', label: 'บัตรเครดิต / Credit Card' },
-            { id: 'auto_debit', label: 'หักบัตรเครดิตรายเดือนอัตโนมัติ / Auto-Debit' },
           ].map((pm) => (
             <button
               key={pm.id}
@@ -958,7 +941,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
           ))}
         </div>
 
-        {(paymentMethod === 'credit_card' || paymentMethod === 'auto_debit') && (
+        {paymentMethod === 'credit_card' && (
           <div className="space-y-3 pt-2">
             <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />

@@ -169,6 +169,8 @@ ensureColumn('memberships', 'approved_by', 'TEXT');
 ensureColumn('memberships', 'approved_at', 'TEXT');
 
 ensureColumn('amendments', 'freeze_days', 'INTEGER');
+ensureColumn('amendments', 'installment_count', 'INTEGER DEFAULT 1');
+ensureColumn('amendments', 'installment_note', 'TEXT');
 ensureColumn('amendments', 'approval_status', "TEXT DEFAULT 'approved'");
 ensureColumn('amendments', 'approved_by', 'TEXT');
 ensureColumn('amendments', 'approved_at', 'TEXT');

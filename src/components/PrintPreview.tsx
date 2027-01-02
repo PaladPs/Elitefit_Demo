@@ -453,34 +453,6 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
               <div className="space-y-3">
                 <div className="font-bold text-xs text-slate-700">รูปแบบที่ขอแก้ไข / AMENDMENT TYPE</div>
 
-                <div className="border border-slate-300 p-3 space-y-1.5 bg-slate-50/40">
-                  <div>
-                    <Box checked={amendmentData.amendment.amendment_type === 'payment_update'} />
-                    <strong>การเปลี่ยนหรืออัพเดตข้อมูลการหักค่าบริการรายเดือน / Change/Update payment detail</strong>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 pl-5 text-[11px]">
-                    <div>
-                      ประเภทสมาชิก: {planLabel(amendmentData.membership?.plan_category)}
-                    </div>
-                    <div>
-                      วันที่มีผล / Effective Date: {formatThaiDate(amendmentData.amendment.effective_date, true)}
-                    </div>
-                    {amendmentData.amendment.card_brand && (
-                      <>
-                        <div>
-                          บัตร: {amendmentData.amendment.card_brand} (XXXX-{amendmentData.amendment.card_last4})
-                        </div>
-                        <div>หมดอายุ: {amendmentData.amendment.card_expiry || '-'}</div>
-                      </>
-                    )}
-                    {amendmentData.amendment.monthly_charge_amount > 0 && (
-                      <div className="col-span-2">
-                        จำนวนเงินที่ทำรายการต่อเดือน: {formatBaht(amendmentData.amendment.monthly_charge_amount)} บาท (รวม VAT 7%)
-                      </div>
-                    )}
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <Box checked={amendmentData.amendment.amendment_type === 'upgrade'} />
@@ -510,9 +482,16 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                   <div className="border border-slate-300 rounded p-4 min-h-[160px] whitespace-pre-wrap text-sm text-blue-900 leading-relaxed">
                     {amendmentData.amendment.details || amendmentData.amendment.other_label || '-'}
                     {amendmentData.amendment.total_amount > 0 && (
-                      <div className="mt-4 pt-2 border-t border-slate-200 text-xs text-slate-700">
-                        ค่าบริการก่อน VAT: {formatBaht(amendmentData.amendment.fee_before_vat)} ฿ | VAT 7%:{' '}
-                        {formatBaht(amendmentData.amendment.vat_amount)} ฿ | <strong>รวมสุทธิ: {formatBaht(amendmentData.amendment.total_amount)} ฿</strong>
+                      <div className="mt-4 pt-2 border-t border-slate-200 text-xs text-slate-700 space-y-1">
+                        <div>
+                          ค่าบริการก่อน VAT: {formatBaht(amendmentData.amendment.fee_before_vat)} ฿ | VAT 7%:{' '}
+                          {formatBaht(amendmentData.amendment.vat_amount)} ฿ | <strong>รวมสุทธิ: {formatBaht(amendmentData.amendment.total_amount)} ฿</strong>
+                        </div>
+                        {amendmentData.amendment.installment_note && (
+                          <div className="text-blue-900 font-semibold">
+                            การผ่อนชำระ: {amendmentData.amendment.installment_note}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
