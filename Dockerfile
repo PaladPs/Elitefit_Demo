@@ -10,8 +10,7 @@ RUN npm run build
 
 ENV NODE_ENV=production
 ENV PORT=3000
-ENV AUTO_SEED_DEMO=true
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "if [ \"$AUTO_SEED_DEMO\" = \"true\" ]; then node server/seed-demo.js; fi && node server/index.js"]
+CMD ["sh", "-c", "if [ -z \"$SUPABASE_URL\" ] && [ \"$AUTO_SEED_DEMO\" = \"true\" ]; then node server/seed-demo.js; fi && node server/index.js"]

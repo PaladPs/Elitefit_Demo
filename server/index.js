@@ -3,6 +3,7 @@ import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import { registerSupabaseRoutes } from './supabase-routes.js';
 import db, {
   getNextMemberCode,
   getNextContractNo,
@@ -17,6 +18,20 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+if (USE_SUPABASE) {
+  console.log(`Database mode: Supabase PostgreSQL (${SUPABASE_URL})`);
+  registerSupabaseRoutes(app, SUPABASE_URL, SUPABASE_KEY);
+} else {
+  console.log('Database mode: Local SQLite (data/elitefit.db)');
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, database: 'sqlite' });
+  });
+}
 
 function safeJsonParse(str, fallback) {
   try {
