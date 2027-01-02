@@ -2,8 +2,8 @@ name: Keep Render Server Awake
 
 on:
   schedule:
-    # Ping every 10 minutes (Render Free spins down after 15 minutes of inactivity)
-    - cron: '*/10 * * * *'
+    # Ping every 5 minutes to stay safely under Render's 15-minute sleep threshold even if GitHub cron jitters
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:
