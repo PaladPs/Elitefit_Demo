@@ -348,6 +348,46 @@ app.post('/api/members', (req, res) => {
   }
 });
 
+// ── Update Member Profile ────────────────────────────────────────────────────
+app.put('/api/members/:id', (req, res) => {
+  const m = req.body || {};
+  const existing = db.prepare('SELECT * FROM members WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Member not found' });
+
+  db.prepare(`
+    UPDATE members SET
+      first_name = ?,
+      last_name = ?,
+      dob = ?,
+      gender = ?,
+      national_id = ?,
+      mobile = ?,
+      home_work_phone = ?,
+      address = ?,
+      email = ?,
+      emergency_contact = ?,
+      emergency_phone = ?,
+      parq_answers = ?
+    WHERE id = ?
+  `).run(
+    (m.first_name ?? existing.first_name).trim(),
+    (m.last_name ?? existing.last_name).trim(),
+    m.dob !== undefined ? m.dob || null : existing.dob,
+    m.gender !== undefined ? m.gender || null : existing.gender,
+    m.national_id !== undefined ? m.national_id || null : existing.national_id,
+    m.mobile !== undefined ? m.mobile || null : existing.mobile,
+    m.home_work_phone !== undefined ? m.home_work_phone || null : existing.home_work_phone,
+    m.address !== undefined ? m.address || null : existing.address,
+    m.email !== undefined ? m.email || null : existing.email,
+    m.emergency_contact !== undefined ? m.emergency_contact || null : existing.emergency_contact,
+    m.emergency_phone !== undefined ? m.emergency_phone || null : existing.emergency_phone,
+    m.parq_answers !== undefined ? JSON.stringify(m.parq_answers) : existing.parq_answers,
+    req.params.id
+  );
+
+  res.json({ updated: true });
+});
+
 // ── Manager Edit Membership ──────────────────────────────────────────────────
 app.put('/api/memberships/:id', (req, res) => {
   const ms = req.body || {};
@@ -359,6 +399,9 @@ app.put('/api/memberships/:id', (req, res) => {
       plan_category = ?,
       duration_months = ?,
       pass_sessions_total = ?,
+      corporate_type = ?,
+      corporate_name = ?,
+      payment_method = ?,
       subtotal = ?,
       vat_amount = ?,
       total_contract_amount = ?,
@@ -375,6 +418,9 @@ app.put('/api/memberships/:id', (req, res) => {
     ms.plan_category ?? existing.plan_category,
     ms.duration_months !== undefined ? (ms.duration_months ? Number(ms.duration_months) : null) : existing.duration_months,
     ms.pass_sessions_total !== undefined ? (ms.pass_sessions_total ? Number(ms.pass_sessions_total) : null) : existing.pass_sessions_total,
+    ms.corporate_type !== undefined ? ms.corporate_type || null : existing.corporate_type,
+    ms.corporate_name !== undefined ? ms.corporate_name || null : existing.corporate_name,
+    ms.payment_method ?? existing.payment_method,
     Number(ms.subtotal ?? existing.subtotal),
     Number(ms.vat_amount ?? existing.vat_amount),
     Number(ms.total_contract_amount ?? existing.total_contract_amount),

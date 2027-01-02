@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
-import type { Amendment, Member, Membership, PtAgreement, UserRole } from '../types';
+import type { Amendment, Member, Membership, PlanCategory, PtAgreement, UserRole } from '../types';
 import {
   PARQ_QUESTIONS,
   amendmentLabel,
@@ -57,7 +57,44 @@ export const ApprovalsQueue: React.FC<Props> = ({
   const [fullPt, setFullPt] = useState<PtAgreement | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // Editable fields (both Admin while pending, and Manager)
+  // Editable Member Profile fields
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+  const [editGender, setEditGender] = useState('ชาย');
+  const [editDob, setEditDob] = useState('');
+  const [editNationalId, setEditNationalId] = useState('');
+  const [editMobile, setEditMobile] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editEmergencyContact, setEditEmergencyContact] = useState('');
+  const [editEmergencyPhone, setEditEmergencyPhone] = useState('');
+  const [editParq, setEditParq] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+
+  // Editable Membership Detail fields
+  const [editPlanCategory, setEditPlanCategory] = useState<PlanCategory>('gym_only');
+  const [editDurationMonths, setEditDurationMonths] = useState('');
+  const [editPassSessions, setEditPassSessions] = useState('');
+  const [editPaymentMethod, setEditPaymentMethod] = useState('transfer');
+  const [editInstallmentCount, setEditInstallmentCount] = useState('1');
+  const [editCorporateType, setEditCorporateType] = useState('');
+  const [editCorporateName, setEditCorporateName] = useState('');
+
+  // Editable PT Detail fields
+  const [editTrainer1, setEditTrainer1] = useState('');
+  const [editGrading1, setEditGrading1] = useState('');
+  const [editPtPackageName, setEditPtPackageName] = useState('');
+  const [editPtSessions, setEditPtSessions] = useState('');
+  const [editPtDays, setEditPtDays] = useState('');
+
+  // Editable Financial / Dates / Notes
   const [editSubtotal, setEditSubtotal] = useState('');
   const [editPaid, setEditPaid] = useState('');
   const [editStartDate, setEditStartDate] = useState('');
@@ -92,6 +129,25 @@ export const ApprovalsQueue: React.FC<Props> = ({
   const approvedItems = allItems.filter((x) => x.item.approval_status !== 'pending_approval');
   const shown = filter === 'pending' ? pendingItems : approvedItems;
 
+  const hydrateMemberEdits = (m: Member) => {
+    setFullMember(m);
+    setEditFirstName(m.first_name || '');
+    setEditLastName(m.last_name || '');
+    setEditGender(m.gender || 'ชาย');
+    setEditDob(m.dob || '');
+    setEditNationalId(m.national_id || '');
+    setEditMobile(m.mobile || '');
+    setEditEmail(m.email || '');
+    setEditAddress(m.address || '');
+    setEditEmergencyContact(m.emergency_contact || '');
+    setEditEmergencyPhone(m.emergency_phone || '');
+    setEditParq(
+      Array.isArray(m.parq_answers) && m.parq_answers.length === 7
+        ? m.parq_answers
+        : [false, false, false, false, false, false, false]
+    );
+  };
+
   const openReview = async (entry: ReviewItem) => {
     setReview(entry);
     setFullMember(null);
@@ -104,8 +160,19 @@ export const ApprovalsQueue: React.FC<Props> = ({
     try {
       if (entry.kind === 'membership') {
         const res = await api.getMembershipForPrint(entry.item.id);
-        setFullMember(res.member);
+        hydrateMemberEdits(res.member);
         setFullMembership(res.membership);
+        setEditPlanCategory(res.membership.plan_category);
+        setEditDurationMonths(
+          res.membership.duration_months ? String(res.membership.duration_months) : ''
+        );
+        setEditPassSessions(
+          res.membership.pass_sessions_total ? String(res.membership.pass_sessions_total) : ''
+        );
+        setEditPaymentMethod(res.membership.payment_method || 'transfer');
+        setEditInstallmentCount(String(res.membership.installment_count || 1));
+        setEditCorporateType(res.membership.corporate_type || '');
+        setEditCorporateName(res.membership.corporate_name || '');
         setEditSubtotal(String(res.membership.subtotal || 0));
         setEditPaid(String(res.membership.paid_on_contract_date || 0));
         setEditStartDate(res.membership.start_date || '');
@@ -117,7 +184,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
         setManagerName(res.membership.manager_name || 'Fitness Manager');
       } else if (entry.kind === 'amendment') {
         const res = await api.getAmendmentForPrint(entry.item.id);
-        setFullMember(res.member);
+        hydrateMemberEdits(res.member);
         setFullAmendment(res.amendment);
         setFullMembership(res.membership);
         setEditSubtotal(String(res.amendment.fee_before_vat || 0));
@@ -131,8 +198,14 @@ export const ApprovalsQueue: React.FC<Props> = ({
         setManagerName(res.amendment.approved_by || 'Fitness Manager');
       } else {
         const res = await api.getPtForPrint(entry.item.id);
-        setFullMember(res.member);
+        hydrateMemberEdits(res.member);
         setFullPt(res.ptAgreement);
+        setEditTrainer1(res.ptAgreement.trainer1_name || '');
+        setEditGrading1(res.ptAgreement.trainer1_grading || '');
+        setEditPtPackageName(res.ptAgreement.package_name || '');
+        setEditPtSessions(String(res.ptAgreement.sessions_total || 0));
+        setEditPtDays(String(res.ptAgreement.duration_days || 0));
+        setEditInstallmentCount(String(res.ptAgreement.installment_count || 1));
         setEditSubtotal(String(res.ptAgreement.price_before_vat || 0));
         setEditPaid(String(res.ptAgreement.total_price || 0));
         setEditStartDate(res.ptAgreement.purchase_date || '');
@@ -152,11 +225,36 @@ export const ApprovalsQueue: React.FC<Props> = ({
     if (!review) return;
     setSubmitting(true);
     try {
+      // 1. Always save any edits made to Member Profile
+      if (fullMember) {
+        await api.updateMember(fullMember.id, {
+          first_name: editFirstName,
+          last_name: editLastName,
+          gender: editGender,
+          dob: editDob || null,
+          national_id: editNationalId,
+          mobile: editMobile,
+          email: editEmail,
+          address: editAddress,
+          emergency_contact: editEmergencyContact,
+          emergency_phone: editEmergencyPhone,
+          parq_answers: editParq,
+        });
+      }
+
+      // 2. Save document-specific edits
       const sub = parseFloat(editSubtotal) || 0;
       const { vat, total } = calcVat(sub);
 
       if (review.kind === 'membership') {
         await api.updateMembership(review.item.id, {
+          plan_category: editPlanCategory,
+          duration_months: editDurationMonths ? parseInt(editDurationMonths, 10) : null,
+          pass_sessions_total: editPassSessions ? parseInt(editPassSessions, 10) : null,
+          corporate_type: editCorporateType || null,
+          corporate_name: editCorporateName || null,
+          payment_method: editPaymentMethod,
+          installment_count: parseInt(editInstallmentCount, 10) || 1,
           subtotal: sub,
           vat_amount: vat,
           total_contract_amount: total,
@@ -180,6 +278,12 @@ export const ApprovalsQueue: React.FC<Props> = ({
         });
       } else {
         await api.updatePtAgreement(review.item.id, {
+          trainer1_name: editTrainer1,
+          trainer1_grading: editGrading1,
+          package_name: editPtPackageName,
+          sessions_total: parseInt(editPtSessions, 10) || 0,
+          duration_days: parseInt(editPtDays, 10) || 0,
+          installment_count: parseInt(editInstallmentCount, 10) || 1,
           price_before_vat: sub,
           vat_amount: vat,
           total_price: total,
@@ -190,6 +294,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
         });
       }
 
+      // 3. Final Approve if Manager clicked Approve
       if (approve && role === 'manager') {
         await api.approveRecord(review.kind, review.item.id, {
           manager_name: managerName,
@@ -216,7 +321,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
             รายการรออนุมัติผู้จัดการฟิตเนส / Manager Final Approval
           </h1>
           <p className="text-sm text-slate-500">
-            Admin สามารถแก้ไขเอกสารที่ยังรออนุมัติได้ • Manager ตรวจสอบข้อมูลทั้งหมดและกดอนุมัติ • เอกสารที่รออนุมัติจะยังพิมพ์ PDF ไม่ได้
+            Admin สามารถแก้ไขเอกสารที่ยังรออนุมัติได้ • Manager ตรวจสอบและแก้ไขข้อมูลทั้งหมดก่อนอนุมัติ • เอกสารที่รออนุมัติจะยังพิมพ์ PDF ไม่ได้
           </p>
         </div>
 
@@ -249,7 +354,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
       {role !== 'manager' && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-amber-900">
-            <strong>โหมด Admin:</strong> คุณสามารถเข้าไป <strong>แก้ไขเอกสารที่ยังรออนุมัติ</strong> ของตัวเองได้ แต่การกด <strong>Approve</strong> ต้องทำโดย <strong>Manager</strong> เท่านั้น
+            <strong>โหมด Admin:</strong> คุณสามารถเข้าไป <strong>แก้ไขข้อมูลสมาชิกและเอกสารที่ยังรออนุมัติ</strong> ของตัวเองได้ แต่การกด <strong>Approve</strong> ต้องทำโดย <strong>Manager</strong> เท่านั้น
           </div>
           <button
             type="button"
@@ -348,7 +453,6 @@ export const ApprovalsQueue: React.FC<Props> = ({
                       </button>
                     )}
 
-                    {/* Admin can edit while pending; Manager can review/edit/approve anytime */}
                     {(role === 'manager' || isPending) && (
                       <button
                         type="button"
@@ -358,7 +462,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
                         <Edit3 className="w-3.5 h-3.5" />
                         {role === 'manager'
                           ? isPending
-                            ? 'ตรวจสอบข้อมูลทั้งหมด / แก้ไข / อนุมัติ'
+                            ? 'ตรวจสอบ / แก้ไข / อนุมัติ'
                             : 'ดูข้อมูล / แก้ไข'
                           : 'ดูข้อมูล / แก้ไขเอกสาร (Admin)'}
                       </button>
@@ -371,7 +475,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Full Document Review, Edit & Approve Modal */}
+      {/* Full Editable Review & Approve Modal */}
       {review && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
@@ -386,13 +490,11 @@ export const ApprovalsQueue: React.FC<Props> = ({
                       : 'Personal Training'}
                   </span>
                   <h2 className="font-bold text-base sm:text-lg text-slate-900">
-                    {review.item.first_name} {review.item.last_name} ({review.item.member_code})
+                    {editFirstName} {editLastName} ({review.item.member_code})
                   </h2>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {role === 'manager'
-                    ? 'แสดงข้อมูลเอกสารครบทั้งหมดเหมือนตอนสร้าง — ตรวจสอบ แก้ไข และเซ็นอนุมัติได้ทันที'
-                    : 'โหมด Admin: แก้ไขข้อมูลเอกสารที่รออนุมัติได้ (การกด Approve ต้องทำโดย Manager)'}
+                  สามารถแก้ไขได้ทั้งข้อมูลสมาชิก, รายละเอียดแพ็กเกจ, ยอดเงิน, วันที่ และหมายเหตุ
                 </p>
               </div>
               <button
@@ -408,124 +510,252 @@ export const ApprovalsQueue: React.FC<Props> = ({
               <div className="p-10 text-center text-slate-400 text-sm">กำลังโหลดรายละเอียดเอกสารทั้งหมด...</div>
             ) : (
               <div className="p-5 sm:p-6 space-y-5">
-                {/* 1. Full Member Information Summary */}
+                {/* 1. EDITABLE Member Information */}
                 {fullMember && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase">
-                      <User className="w-3.5 h-3.5 text-[#EF5B2B]" />
-                      ข้อมูลสมาชิกทั้งหมด / Full Member Information
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase">
+                        <User className="w-3.5 h-3.5 text-[#EF5B2B]" />
+                        1. ข้อมูลสมาชิก (แก้ไขได้) / Editable Member Information
+                      </div>
+                      <span className="font-mono text-xs font-bold text-[#EF5B2B]">
+                        ID: {fullMember.member_code}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs text-slate-700">
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                       <div>
-                        <span className="text-slate-400">รหัสสมาชิก:</span>{' '}
-                        <strong className="font-mono text-[#EF5B2B]">{fullMember.member_code}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400">ชื่อ-นามสกุล:</span>{' '}
-                        <strong>
-                          {fullMember.first_name} {fullMember.last_name}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400">เพศ / วันเกิด:</span>{' '}
-                        <strong>
-                          {fullMember.gender || '-'} / {formatThaiDate(fullMember.dob)}
-                        </strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ชื่อ / First Name</label>
+                        <input
+                          type="text"
+                          value={editFirstName}
+                          onChange={(e) => setEditFirstName(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        <span className="text-slate-400">บัตร ปชช.:</span>{' '}
-                        <strong className="font-mono">{fullMember.national_id || '-'}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">นามสกุล / Last Name</label>
+                        <input
+                          type="text"
+                          value={editLastName}
+                          onChange={(e) => setEditLastName(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        <span className="text-slate-400">มือถือ:</span>{' '}
-                        <strong className="font-mono">{fullMember.mobile || '-'}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">เพศ / Gender</label>
+                        <select
+                          value={editGender}
+                          onChange={(e) => setEditGender(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        >
+                          <option value="ชาย">ชาย / Male</option>
+                          <option value="หญิง">หญิง / Female</option>
+                          <option value="อื่นๆ">อื่นๆ / Other</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block font-semibold text-slate-600 mb-1">วันเกิด (พ.ศ.)</label>
+                        <ThaiDatePicker value={editDob} onChange={setEditDob} minYearBE={2480} maxYearBE={2570} />
                       </div>
                       <div>
-                        <span className="text-slate-400">อีเมล:</span>{' '}
-                        <strong>{fullMember.email || '-'}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">บัตร ปชช.</label>
+                        <input
+                          type="text"
+                          value={editNationalId}
+                          onChange={(e) => setEditNationalId(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-mono"
+                        />
                       </div>
-                      <div className="sm:col-span-2 md:col-span-3">
-                        <span className="text-slate-400">ที่อยู่:</span>{' '}
-                        <strong>{fullMember.address || '-'}</strong>
+                      <div>
+                        <label className="block font-semibold text-slate-600 mb-1">เบอร์มือถือ</label>
+                        <input
+                          type="tel"
+                          value={editMobile}
+                          onChange={(e) => setEditMobile(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
-                      {(fullMember.emergency_contact || fullMember.emergency_phone) && (
-                        <div className="sm:col-span-2 md:col-span-3">
-                          <span className="text-slate-400">ติดต่อฉุกเฉิน:</span>{' '}
-                          <strong>
-                            {fullMember.emergency_contact || '-'} ({fullMember.emergency_phone || '-'})
-                          </strong>
-                        </div>
-                      )}
+                      <div>
+                        <label className="block font-semibold text-slate-600 mb-1">อีเมล</label>
+                        <input
+                          type="email"
+                          value={editEmail}
+                          onChange={(e) => setEditEmail(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-600 mb-1">ติดต่อฉุกเฉิน</label>
+                        <input
+                          type="text"
+                          value={editEmergencyContact}
+                          onChange={(e) => setEditEmergencyContact(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-600 mb-1">เบอร์ฉุกเฉิน</label>
+                        <input
+                          type="tel"
+                          value={editEmergencyPhone}
+                          onChange={(e) => setEditEmergencyPhone(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block font-semibold text-slate-600 mb-1">ที่อยู่ / Address</label>
+                        <input
+                          type="text"
+                          value={editAddress}
+                          onChange={(e) => setEditAddress(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* 2. Full Document-Specific Details */}
+                {/* 2. EDITABLE Membership Details + PAR-Q */}
                 {review.kind === 'membership' && fullMembership && (
                   <div className="rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
                     <div className="font-bold text-[#EF5B2B]">
-                      รายละเอียดสัญญาสมัครสมาชิก #{fullMembership.contract_no}
+                      2. รายละเอียดสัญญาสมัครสมาชิก #{fullMembership.contract_no} (แก้ไขได้)
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                       <div>
-                        ประเภทสมาชิก: <strong>{planLabel(fullMembership.plan_category)}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ประเภทสมาชิก</label>
+                        <select
+                          value={editPlanCategory}
+                          onChange={(e) => setEditPlanCategory(e.target.value as PlanCategory)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                        >
+                          <option value="gym_only">Gym Only</option>
+                          <option value="gym_unlimited">Gym Unlimited</option>
+                          <option value="full_access_plus_pt">Full Access Plus PT</option>
+                          <option value="gym_pass">Class Pass</option>
+                          <option value="corporate">Corporate</option>
+                          <option value="free_pt_member">Free Gym Unlimited (PT Promo 0 ฿)</option>
+                        </select>
                       </div>
                       <div>
-                        ระยะเวลา / จำนวนครั้ง:{' '}
-                        <strong>
-                          {fullMembership.duration_months
-                            ? `${fullMembership.duration_months} เดือน`
-                            : fullMembership.pass_sessions_total
-                            ? `${fullMembership.pass_sessions_total} ครั้ง`
-                            : '-'}
-                        </strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ระยะเวลา (เดือน)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={editDurationMonths}
+                          onChange={(e) => setEditDurationMonths(e.target.value.replace(/\D/g, ''))}
+                          placeholder="-"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        วิธีชำระเงิน: <strong className="uppercase">{fullMembership.payment_method}</strong>
-                        {fullMembership.card_brand
-                          ? ` (${fullMembership.card_brand} XXXX-${fullMembership.card_last4})`
-                          : ''}
+                        <label className="block font-semibold text-slate-600 mb-1">จำนวนครั้ง (Pass)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={editPassSessions}
+                          onChange={(e) => setEditPassSessions(e.target.value.replace(/\D/g, ''))}
+                          placeholder="-"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        จำนวนงวดผ่อน: <strong>{fullMembership.installment_count || 1} งวด</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">วิธีชำระเงิน</label>
+                        <select
+                          value={editPaymentMethod}
+                          onChange={(e) => setEditPaymentMethod(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        >
+                          <option value="transfer">โอนเงิน / Transfer</option>
+                          <option value="cash">เงินสด / Cash</option>
+                          <option value="credit_card">บัตรเครดิต / Credit Card</option>
+                        </select>
                       </div>
-                      {fullMembership.corporate_type && (
-                        <div className="sm:col-span-2">
-                          Corporate: <strong>{fullMembership.corporate_type}</strong>{' '}
-                          {fullMembership.corporate_name ? `— ${fullMembership.corporate_name}` : ''}
-                        </div>
+                      <div>
+                        <label className="block font-semibold text-slate-600 mb-1">จำนวนงวดผ่อน</label>
+                        <select
+                          value={editInstallmentCount}
+                          onChange={(e) => setEditInstallmentCount(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        >
+                          {[1, 2, 3, 4, 6].map((n) => (
+                            <option key={n} value={String(n)}>
+                              {n === 1 ? 'ชำระเต็ม (1 งวด)' : `ผ่อน ${n} งวด`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {editPlanCategory === 'corporate' && (
+                        <>
+                          <div>
+                            <label className="block font-semibold text-slate-600 mb-1">ประเภท Corporate</label>
+                            <input
+                              type="text"
+                              value={editCorporateType}
+                              onChange={(e) => setEditCorporateType(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-600 mb-1">ชื่อองค์กร</label>
+                            <input
+                              type="text"
+                              value={editCorporateName}
+                              onChange={(e) => setEditCorporateName(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                            />
+                          </div>
+                        </>
                       )}
                     </div>
 
-                    {/* PAR-Q Summary */}
-                    {fullMember && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <div className="font-semibold text-slate-600 mb-1">
-                          ผลประเมินสุขภาพ PAR-Q (7 ข้อ):{' '}
-                          {fullMember.parq_answers.some(Boolean) ? (
-                            <span className="text-rose-600 font-bold">
-                              มีข้อที่ตอบ "ใช่" ({fullMember.parq_answers.filter(Boolean).length} ข้อ)
-                            </span>
-                          ) : (
-                            <span className="text-emerald-700 font-bold">ปกติทั้งหมด (ตอบ "ไม่ใช่" 7/7 ข้อ)</span>
-                          )}
+                    {/* Editable PAR-Q */}
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <div className="font-semibold text-slate-700">ผลประเมินสุขภาพ PAR-Q (7 ข้อ — แก้ไขได้):</div>
+                      {PARQ_QUESTIONS.map((q, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-50">
+                          <span className="text-slate-600">
+                            {idx + 1}. {q}
+                          </span>
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditParq((prev) => prev.map((v, i) => (i === idx ? true : v)))
+                              }
+                              className={`px-2 py-0.5 rounded font-bold border cursor-pointer ${
+                                editParq[idx]
+                                  ? 'bg-rose-600 border-rose-600 text-white'
+                                  : 'bg-white border-slate-200 text-slate-500'
+                              }`}
+                            >
+                              ใช่
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditParq((prev) => prev.map((v, i) => (i === idx ? false : v)))
+                              }
+                              className={`px-2 py-0.5 rounded font-bold border cursor-pointer ${
+                                !editParq[idx]
+                                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                                  : 'bg-white border-slate-200 text-slate-500'
+                              }`}
+                            >
+                              ไม่ใช่
+                            </button>
+                          </div>
                         </div>
-                        {fullMember.parq_answers.some(Boolean) && (
-                          <ul className="list-disc pl-5 text-[11px] text-rose-700 space-y-0.5">
-                            {PARQ_QUESTIONS.map(
-                              (q, idx) => fullMember.parq_answers[idx] && <li key={idx}>{q}</li>
-                            )}
-                          </ul>
-                        )}
-                      </div>
-                    )}
+                      ))}
+                    </div>
                   </div>
                 )}
 
                 {review.kind === 'amendment' && fullAmendment && (
                   <div className="rounded-xl border border-slate-200 p-4 space-y-2 text-xs text-slate-700">
                     <div className="font-bold text-[#EF5B2B]">
-                      รายละเอียดแบบฟอร์ม Amendment — {amendmentLabel(fullAmendment.amendment_type, fullAmendment.other_label)}
+                      2. รายละเอียด Amendment — {amendmentLabel(fullAmendment.amendment_type, fullAmendment.other_label)}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {fullMembership && (
@@ -548,51 +778,78 @@ export const ApprovalsQueue: React.FC<Props> = ({
                           วันหมดอายุเดิม: <strong>{formatThaiDate(fullAmendment.previous_end_date)}</strong>
                         </div>
                       )}
-                      {fullAmendment.installment_note && (
-                        <div className="sm:col-span-2 text-indigo-800 font-semibold">
-                          การผ่อนชำระ: {fullAmendment.installment_note}
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
 
                 {review.kind === 'pt' && fullPt && (
-                  <div className="rounded-xl border border-slate-200 p-4 space-y-2 text-xs text-slate-700">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
                     <div className="font-bold text-[#EF5B2B]">
-                      รายละเอียดสัญญา Personal Training #{fullPt.agreement_no}
+                      2. รายละเอียดสัญญา Personal Training #{fullPt.agreement_no} (แก้ไขได้)
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                       <div>
-                        ระดับโค้ช: <strong>{fullPt.coach_tier === 'master_coach' ? 'Master Coach' : 'Personal Trainer'}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ครูฝึก (Trainer 1)</label>
+                        <input
+                          type="text"
+                          value={editTrainer1}
+                          onChange={(e) => setEditTrainer1(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        ครูฝึก: <strong>{fullPt.trainer1_name || '-'} ({fullPt.trainer1_grading || '-'})</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">Grading</label>
+                        <input
+                          type="text"
+                          value={editGrading1}
+                          onChange={(e) => setEditGrading1(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        />
                       </div>
                       <div>
-                        แพ็กเกจ: <strong>{fullPt.package_name}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ชื่อแพ็กเกจ</label>
+                        <input
+                          type="text"
+                          value={editPtPackageName}
+                          onChange={(e) => setEditPtPackageName(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                        />
                       </div>
                       <div>
-                        จำนวนครั้ง / ระยะเวลา: <strong>{fullPt.sessions_total} ครั้ง / {fullPt.duration_days} วัน</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">จำนวนครั้ง/ชม.</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={editPtSessions}
+                          onChange={(e) => setEditPtSessions(e.target.value.replace(/\D/g, ''))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold"
+                        />
                       </div>
                       <div>
-                        สถานะชำระเงิน: <strong className="uppercase">{fullPt.payment_status}</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">ระยะเวลา (วัน)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={editPtDays}
+                          onChange={(e) => setEditPtDays(e.target.value.replace(/\D/g, ''))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold"
+                        />
                       </div>
                       <div>
-                        การผ่อนชำระ: <strong>{fullPt.installment_count || 1} งวด</strong>
+                        <label className="block font-semibold text-slate-600 mb-1">การผ่อนชำระ</label>
+                        <select
+                          value={editInstallmentCount}
+                          onChange={(e) => setEditInstallmentCount(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                        >
+                          {[1, 2, 3, 4].map((n) => (
+                            <option key={n} value={String(n)}>
+                              {n === 1 ? 'ชำระเต็ม (1 งวด)' : `ผ่อน ${n} งวด`}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
-                    {fullPt.packages && fullPt.packages.length > 1 && (
-                      <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                        <div className="font-bold text-slate-700">รายการแพ็กเกจย่อย:</div>
-                        {fullPt.packages.map((p, i) => (
-                          <div key={i} className="flex justify-between">
-                            <span>• {p.name} ({p.sessions} ครั้ง / {p.days} วัน)</span>
-                            <span className="font-mono font-semibold">{formatBaht(p.priceBeforeVat)} ฿</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -613,7 +870,7 @@ export const ApprovalsQueue: React.FC<Props> = ({
                 {/* 3. Editable Financial, Dates & Notes Section */}
                 <div className="rounded-xl border border-amber-200 bg-amber-50/30 p-4 space-y-4">
                   <div className="text-xs font-bold text-slate-800 uppercase">
-                    แก้ไขยอดเงิน / วันที่ / หมายเหตุ (Editable Fields)
+                    3. ยอดเงิน / วันที่ / หมายเหตุ (แก้ไขได้)
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

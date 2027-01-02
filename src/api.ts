@@ -64,6 +64,12 @@ export const api = {
       approvalStatus: string;
     }>('/api/members', { method: 'POST', body: JSON.stringify(payload) }),
 
+  updateMember: (id: number, payload: Record<string, unknown>) =>
+    request<{ updated: boolean }>(`/api/members/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
   updateMembership: (id: number, payload: Record<string, unknown>) =>
     request<{ updated: boolean }>(`/api/memberships/${id}`, {
       method: 'PUT',
