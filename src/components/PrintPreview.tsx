@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Lock, Printer } from 'lucide-react';
 import { api } from '../api';
 import type { Amendment, Member, Membership, PtAgreement } from '../types';
 import {
@@ -58,10 +58,15 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
     }
   }, [type, id]);
 
+  const isPendingApproval =
+    (type === 'membership' && membershipData?.membership.approval_status === 'pending_approval') ||
+    (type === 'amendment' && amendmentData?.amendment.approval_status === 'pending_approval') ||
+    (type === 'pt' && ptData?.ptAgreement.approval_status === 'pending_approval');
+
   return (
     <div className="min-h-screen bg-slate-200/80 py-6 px-4">
       {/* Top Toolbar (hidden on print) */}
-      <div className="no-print max-w-[210mm] mx-auto mb-4 flex items-center justify-between bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-sm">
+      <div className="no-print max-w-[210mm] mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-sm">
         <button
           type="button"
           onClick={onClose}
@@ -70,14 +75,21 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
           <ArrowLeft className="w-4 h-4" />
           กลับหน้าหลัก / Back
         </button>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          พิมพ์ / บันทึกเป็น PDF (Print / Save PDF)
-        </button>
+        {isPendingApproval ? (
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs sm:text-sm">
+            <Lock className="w-4 h-4" />
+            รออนุมัติจาก Manager — ไม่สามารถพิมพ์ PDF ได้จนกว่าจะอนุมัติ
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EF5B2B] text-white font-bold text-sm hover:bg-[#D94B1F] cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            พิมพ์ / บันทึกเป็น PDF (Print / Save PDF)
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -611,7 +623,10 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                     </thead>
                     <tbody>
                       {PT_PACKAGES.new_member.map((pkg) => {
-                        const sel = ptData.ptAgreement.package_name === pkg.name;
+                        const sel =
+                          ptData.ptAgreement.packages && ptData.ptAgreement.packages.length > 0
+                            ? ptData.ptAgreement.packages.some((x) => x.name === pkg.name)
+                            : ptData.ptAgreement.package_name === pkg.name;
                         return (
                           <tr key={pkg.name} className={sel ? 'bg-blue-50 font-bold text-blue-900' : ''}>
                             <td className="border border-slate-400 py-1 text-left px-2">
@@ -690,8 +705,15 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                       {[0, 1, 2, 3].map((i) => {
                         const v = PT_PACKAGES.value[i];
                         const f = PT_PACKAGES.freedom[i];
-                        const selV = ptData.ptAgreement.package_name === v.name;
-                        const selF = ptData.ptAgreement.package_name === f.name;
+                        const pkgs = ptData.ptAgreement.packages;
+                        const selV =
+                          pkgs && pkgs.length > 0
+                            ? pkgs.some((x) => x.name === v.name)
+                            : ptData.ptAgreement.package_name === v.name;
+                        const selF =
+                          pkgs && pkgs.length > 0
+                            ? pkgs.some((x) => x.name === f.name)
+                            : ptData.ptAgreement.package_name === f.name;
                         return (
                           <tr key={i}>
                             <td
@@ -727,12 +749,29 @@ export const PrintPreview: React.FC<Props> = ({ type, id, onClose }) => {
                       })}
                     </tbody>
                   </table>
-                  {ptData.ptAgreement.package_group === 'custom' && (
-                    <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs font-bold text-blue-900">
-                      แพ็กเกจที่เลือก (Custom): {ptData.ptAgreement.package_name} —{' '}
-                      {ptData.ptAgreement.sessions_total} ครั้ง/ชั่วโมง (ระยะเวลา{' '}
-                      {ptData.ptAgreement.duration_days} วัน)
+                  {ptData.ptAgreement.packages && ptData.ptAgreement.packages.length > 1 ? (
+                    <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-[10px] text-blue-900 space-y-0.5">
+                      <div className="font-bold">
+                        แพ็กเกจที่เลือกทั้งหมด ({ptData.ptAgreement.packages.length} รายการ — รวม{' '}
+                        {ptData.ptAgreement.sessions_total} ครั้ง / {ptData.ptAgreement.duration_days} วัน):
+                      </div>
+                      {ptData.ptAgreement.packages.map((item, idx) => (
+                        <div key={idx} className="flex justify-between">
+                          <span>
+                            • {item.name} ({item.sessions} ครั้ง / {item.days} วัน)
+                          </span>
+                          <span className="font-mono">{formatBaht(item.priceBeforeVat)} ฿</span>
+                        </div>
+                      ))}
                     </div>
+                  ) : (
+                    ptData.ptAgreement.package_group === 'custom' && (
+                      <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs font-bold text-blue-900">
+                        แพ็กเกจที่เลือก (Custom): {ptData.ptAgreement.package_name} —{' '}
+                        {ptData.ptAgreement.sessions_total} ครั้ง/ชั่วโมง (ระยะเวลา{' '}
+                        {ptData.ptAgreement.duration_days} วัน)
+                      </div>
+                    )
                   )}
                 </div>
               </div>

@@ -176,6 +176,7 @@ ensureColumn('amendments', 'approved_by', 'TEXT');
 ensureColumn('amendments', 'approved_at', 'TEXT');
 
 ensureColumn('pt_agreements', 'coach_tier', "TEXT DEFAULT 'personal_trainer'");
+ensureColumn('pt_agreements', 'packages_json', 'TEXT');
 ensureColumn('pt_agreements', 'installment_count', 'INTEGER DEFAULT 1');
 ensureColumn('pt_agreements', 'installment_note', 'TEXT');
 ensureColumn('pt_agreements', 'promo_note', 'TEXT');

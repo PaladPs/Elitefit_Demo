@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Printer, Save } from 'lucide-react';
 import { api } from '../api';
-import type { Member, Membership, UserRole } from '../types';
+import type { CoachTier, Member, Membership, UserRole } from '../types';
 import {
+  CLASS_PASS_PRICES,
+  CORPORATE_PLANS,
   FULL_ACCESS_PT_OPTIONS,
   GYM_MONTHLY_RATES,
+  PT_PACKAGES,
+  PT_PRICE_SHEET,
   addDaysIso,
   addMonthsIso,
   calcVat,
   formatBaht,
   formatThaiDate,
   getMembershipInstallmentOptions,
+  getPtInstallmentOptions,
   planLabel,
   todayIso,
 } from '../types';
@@ -24,45 +29,57 @@ interface Props {
   onSaved: (amendmentId: number) => void;
 }
 
+type RecommitPlan =
+  | 'gym_only'
+  | 'gym_unlimited'
+  | 'full_access_plus_pt'
+  | 'gym_pass'
+  | 'corporate'
+  | 'personal_training';
+
 export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSaved }) => {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null);
 
-  const [amendmentType, setAmendmentType] = useState<
-    'recommit' | 'freeze' | 'upgrade' | 'change_plan' | 'payment_update' | 'other'
-  >('recommit');
+  const [amendmentType, setAmendmentType] = useState<'recommit' | 'freeze' | 'upgrade' | 'other'>(
+    'recommit'
+  );
   const [otherLabel, setOtherLabel] = useState('');
 
-  // Dates & Plan
+  // Recommit fields (ALL plans including PT!)
   const [effectiveDate, setEffectiveDate] = useState(todayIso());
-  const [newPlanCategory, setNewPlanCategory] = useState<
-    'gym_only' | 'gym_unlimited' | 'full_access_plus_pt' | 'corporate'
-  >('gym_unlimited');
+  const [newPlanCategory, setNewPlanCategory] = useState<RecommitPlan>('gym_unlimited');
   const [newDurationMonths, setNewDurationMonths] = useState<number>(3);
   const [fullAccessId, setFullAccessId] = useState<string>('3m');
+  const [passSessions, setPassSessions] = useState<number>(5);
+  const [corporatePlanId, setCorporatePlanId] = useState<string>('unnamed');
+  const [corporateCountInput, setCorporateCountInput] = useState<string>('10');
+  const [ptCoachTier, setPtCoachTier] = useState<CoachTier>('personal_trainer');
+  const [ptGroup, setPtGroup] = useState<'value' | 'freedom'>('value');
+  const [ptSessions, setPtSessions] = useState<number>(10);
+
+  // Upgrade fields: custom months × 300 Baht + VAT 7%
+  const [upgradeMonthsInput, setUpgradeMonthsInput] = useState<string>('3');
+  const upgradeMonths = Math.max(0, parseInt(upgradeMonthsInput, 10) || 0);
 
   // Freeze: supports both Custom Days (e.g. 20 days) and Months (1/2/3 months)
   const [freezeMode, setFreezeMode] = useState<'days' | 'months'>('days');
-  const [freezeDays, setFreezeDays] = useState<number>(20);
+  const [freezeDaysInput, setFreezeDaysInput] = useState<string>('20');
   const [freezeMonths, setFreezeMonths] = useState<number>(1);
   const [freezeStartDate, setFreezeStartDate] = useState(todayIso());
   const [freezeEndDate, setFreezeEndDate] = useState(addDaysIso(todayIso(), 20));
   const [previousEndDate, setPreviousEndDate] = useState('');
   const [newEndDate, setNewEndDate] = useState('');
 
+  const freezeDays = Math.max(0, parseInt(freezeDaysInput, 10) || 0);
+
   // Fees (auto-linked, still editable!)
   const [feeBeforeVat, setFeeBeforeVat] = useState<string>('');
+  const [priceIncludesVat, setPriceIncludesVat] = useState<boolean>(false);
   const [installmentCount, setInstallmentCount] = useState<number>(1);
   const [installmentNote, setInstallmentNote] = useState<string>('');
   const [paidDate, setPaidDate] = useState(todayIso());
-
-  // Payment update fields
-  const [cardBrand, setCardBrand] = useState('');
-  const [cardholderName, setCardholderName] = useState('');
-  const [cardLast4, setCardLast4] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [monthlyChargeAmount, setMonthlyChargeAmount] = useState('');
 
   // Details & Signatures
   const [details, setDetails] = useState('');
@@ -90,30 +107,35 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
     });
   }, [selectedMember]);
 
-  // Auto-calculate dates, default labels, AND auto-link pricing (except Upgrade which is manual)
+  // Auto-calculate dates, default labels, AND auto-link pricing
   useEffect(() => {
+    setPriceIncludesVat(false);
+
     if (amendmentType === 'freeze') {
       if (freezeMode === 'days') {
-        const fEnd = addDaysIso(freezeStartDate, freezeDays);
-        setFreezeEndDate(fEnd);
+        const resumeDate = freezeDays > 0 ? addDaysIso(freezeStartDate, freezeDays) : freezeStartDate;
+        const lastFrozenDay =
+          freezeDays > 0 ? addDaysIso(freezeStartDate, freezeDays - 1) : freezeStartDate;
+        setFreezeEndDate(resumeDate);
         if (previousEndDate) {
-          setNewEndDate(addDaysIso(previousEndDate, freezeDays));
+          setNewEndDate(freezeDays > 0 ? addDaysIso(previousEndDate, freezeDays) : previousEndDate);
         }
         setOtherLabel(
-          `Freeze Membership ${freezeDays} Days (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(fEnd, true)})`
+          `Freeze Membership ${freezeDays} Days (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(lastFrozenDay, true)})`
         );
       } else {
-        const fEnd = addMonthsIso(freezeStartDate, freezeMonths);
-        setFreezeEndDate(fEnd);
+        const resumeDate = addMonthsIso(freezeStartDate, freezeMonths);
+        const lastFrozenDay = addDaysIso(resumeDate, -1);
+        setFreezeEndDate(resumeDate);
         if (previousEndDate) {
           setNewEndDate(addMonthsIso(previousEndDate, freezeMonths));
         }
         setOtherLabel(
-          `Freeze Membership ${freezeMonths} Month (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(fEnd, true)})`
+          `Freeze Membership ${freezeMonths} Month (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(lastFrozenDay, true)})`
         );
       }
-      // Standard freeze fee: 200 Baht/month (even if freezing 20 days, customer pays 1 month fee; editable!)
-      const monthsBilled = freezeMode === 'days' ? Math.max(1, Math.ceil(freezeDays / 30)) : freezeMonths;
+      const monthsBilled =
+        freezeMode === 'days' ? Math.max(1, Math.ceil((freezeDays || 1) / 30)) : freezeMonths;
       setFeeBeforeVat(String(200 * monthsBilled));
     } else if (amendmentType === 'recommit') {
       if (newPlanCategory === 'full_access_plus_pt') {
@@ -129,15 +151,37 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         setFeeBeforeVat(String(rate * newDurationMonths));
         setNewEndDate(addMonthsIso(effectiveDate, newDurationMonths));
         setOtherLabel(`Recommit ${planLabel(newPlanCategory)} ${newDurationMonths} Month(s)`);
-      } else {
-        setNewEndDate(addMonthsIso(effectiveDate, newDurationMonths));
-        setOtherLabel(`Recommit Corporate ${newDurationMonths} Month(s)`);
+      } else if (newPlanCategory === 'gym_pass') {
+        const priceIncl = CLASS_PASS_PRICES[passSessions] || 0;
+        setPriceIncludesVat(true);
+        setFeeBeforeVat(String(priceIncl));
+        setNewEndDate(addMonthsIso(effectiveDate, 3));
+        setOtherLabel(`Recommit Class Pass ${passSessions} ครั้ง`);
+      } else if (newPlanCategory === 'corporate') {
+        const cp = CORPORATE_PLANS.find((c) => c.id === corporatePlanId) || CORPORATE_PLANS[0];
+        const count = Math.max(0, parseInt(corporateCountInput, 10) || 0);
+        setFeeBeforeVat(String(cp.ratePerPerson * count));
+        setNewEndDate(addMonthsIso(effectiveDate, 12));
+        setOtherLabel(`Recommit ${cp.label} (${count} คน)`);
+      } else if (newPlanCategory === 'personal_training') {
+        const price = PT_PRICE_SHEET[ptCoachTier][ptGroup][ptSessions] || 0;
+        const pkgInfo = PT_PACKAGES[ptGroup].find((p) => p.sessions === ptSessions);
+        const days = pkgInfo?.days || 45;
+        setFeeBeforeVat(String(price));
+        setNewEndDate(addDaysIso(effectiveDate, days));
+        setOtherLabel(
+          `Recommit PT ${PT_PRICE_SHEET[ptCoachTier].label} ${ptGroup.toUpperCase()} ${ptSessions} ครั้ง (${days} วัน)`
+        );
       }
     } else if (amendmentType === 'upgrade') {
-      // Upgrade requires staff to enter the custom difference amount manually
-      setFeeBeforeVat('');
-      setOtherLabel('');
-    } else if (amendmentType === 'change_plan') {
+      // Upgrade: 300 Baht/month + VAT 7%, auto-calculate new expiry from effectiveDate + upgradeMonths
+      const upgradeFee = upgradeMonths * 300;
+      setFeeBeforeVat(String(upgradeFee));
+      if (effectiveDate && upgradeMonths > 0) {
+        setNewEndDate(addMonthsIso(effectiveDate, upgradeMonths));
+      }
+      setOtherLabel(`Upgrade Membership ${upgradeMonths} Month(s) (300 ฿/เดือน)`);
+    } else if (amendmentType === 'other') {
       setOtherLabel('');
     }
   }, [
@@ -151,27 +195,39 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
     newPlanCategory,
     newDurationMonths,
     fullAccessId,
+    passSessions,
+    corporatePlanId,
+    corporateCountInput,
+    ptCoachTier,
+    ptGroup,
+    ptSessions,
+    upgradeMonths,
   ]);
 
-  const feeNum = parseFloat(feeBeforeVat) || 0;
-  const { vat: vatAmount, total: totalAmount } = calcVat(feeNum);
+  const rawFee = parseFloat(feeBeforeVat) || 0;
+  const feeNum = priceIncludesVat ? Math.round((rawFee / 1.07) * 100) / 100 : rawFee;
+  const { vat: vatAmount, total: totalAmount } = priceIncludesVat
+    ? { vat: Math.round((rawFee - feeNum) * 100) / 100, total: rawFee }
+    : calcVat(feeNum);
 
   const allowedInstallments =
     amendmentType === 'recommit'
-      ? getMembershipInstallmentOptions(
-          newPlanCategory,
-          newPlanCategory === 'full_access_plus_pt'
-            ? FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId)?.months ?? null
-            : newDurationMonths,
-          fullAccessId
-        )
+      ? newPlanCategory === 'personal_training'
+        ? getPtInstallmentOptions(ptSessions)
+        : getMembershipInstallmentOptions(
+            newPlanCategory,
+            newPlanCategory === 'full_access_plus_pt'
+              ? FULL_ACCESS_PT_OPTIONS.find((o) => o.id === fullAccessId)?.months ?? null
+              : newDurationMonths,
+            fullAccessId
+          )
       : [1];
 
   useEffect(() => {
     if (!allowedInstallments.includes(installmentCount)) {
       setInstallmentCount(1);
     }
-  }, [amendmentType, newPlanCategory, newDurationMonths, fullAccessId]);
+  }, [amendmentType, newPlanCategory, newDurationMonths, fullAccessId, ptSessions]);
 
   useEffect(() => {
     if (amendmentType === 'recommit' && installmentCount > 1 && totalAmount > 0) {
@@ -186,10 +242,11 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
 
   const autoFillDetails = () => {
     if (amendmentType === 'freeze') {
-      const durText =
-        freezeMode === 'days' ? `${freezeDays} Days` : `${freezeMonths} Month(s)`;
+      const durText = freezeMode === 'days' ? `${freezeDays} Days` : `${freezeMonths} Month(s)`;
+      const lastFrozenDay = freezeEndDate ? addDaysIso(freezeEndDate, -1) : freezeStartDate;
       setDetails(
-        `Freeze Membership ${durText} (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(freezeEndDate, true)})\n` +
+        `Freeze Membership ${durText} (${formatThaiDate(freezeStartDate, true)} - ${formatThaiDate(lastFrozenDay, true)})\n` +
+          `Resume Date (วันกลับมาเริ่มใช้งาน): ${formatThaiDate(freezeEndDate, true)}\n` +
           `Charge ${formatBaht(feeNum)} Baht + VAT 7% = ${formatBaht(totalAmount)} Baht\n` +
           `Membership Expiration Date from ${formatThaiDate(previousEndDate, true)} to ${formatThaiDate(newEndDate, true)}`
       );
@@ -199,6 +256,12 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         `${otherLabel}. Eff: ${formatThaiDate(effectiveDate, true)}\n` +
           `Start contract on: ${formatThaiDate(effectiveDate, true)}   Exp: ${formatThaiDate(newEndDate, true)}\n` +
           `Paid on: ${formatThaiDate(paidDate, true)}   ${formatBaht(totalAmount)} บาท (incl. VAT 7%)${instLine}`
+      );
+    } else if (amendmentType === 'upgrade') {
+      setDetails(
+        `Upgrade Membership ${upgradeMonths} Month(s) (300 Baht/Month)\n` +
+          `Eff: ${formatThaiDate(effectiveDate, true)}   New Exp: ${formatThaiDate(newEndDate, true)}\n` +
+          `Charge ${formatBaht(feeNum)} Baht + VAT 7% = ${formatBaht(totalAmount)} Baht`
       );
     }
   };
@@ -223,18 +286,20 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         other_label: otherLabel,
         effective_date: effectiveDate,
         new_plan_category:
-          amendmentType === 'recommit' ||
-          amendmentType === 'upgrade' ||
-          amendmentType === 'change_plan'
+          amendmentType === 'recommit'
             ? newPlanCategory
+            : amendmentType === 'upgrade'
+            ? 'gym_unlimited'
             : null,
         new_duration_months:
-          amendmentType === 'recommit' ||
-          amendmentType === 'upgrade' ||
-          amendmentType === 'change_plan'
+          amendmentType === 'recommit'
             ? newPlanCategory === 'full_access_plus_pt'
               ? fullAccessOpt?.months ?? null
+              : newPlanCategory === 'gym_pass' || newPlanCategory === 'personal_training'
+              ? null
               : newDurationMonths
+            : amendmentType === 'upgrade'
+            ? upgradeMonths
             : null,
         freeze_days: amendmentType === 'freeze' && freezeMode === 'days' ? freezeDays : null,
         freeze_start_date: amendmentType === 'freeze' ? freezeStartDate : null,
@@ -247,11 +312,6 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         installment_count: amendmentType === 'recommit' ? installmentCount : 1,
         installment_note: amendmentType === 'recommit' ? installmentNote : null,
         paid_date: paidDate || null,
-        card_brand: cardBrand || null,
-        cardholder_name: cardholderName || null,
-        card_last4: cardLast4 || null,
-        card_expiry: cardExpiry || null,
-        monthly_charge_amount: parseFloat(monthlyChargeAmount) || 0,
         details: details || otherLabel,
         processed_by: processedBy,
         approval_status: approvalStatus,
@@ -290,14 +350,20 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => onSaved(savedRes.id)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            พิมพ์แบบฟอร์ม / Print PDF
-          </button>
+          {savedRes.approvalStatus === 'pending_approval' ? (
+            <div className="w-full text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+              🔒 เอกสารอยู่ระหว่างรอ Manager อนุมัติ — จะพิมพ์/Export PDF ได้หลังจาก Manager กด Approve แล้ว
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSaved(savedRes.id)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              พิมพ์แบบฟอร์ม / Print PDF
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -360,19 +426,18 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
         )}
       </div>
 
-      {/* Amendment Type */}
+      {/* Amendment Type (4 options — Change Plan removed) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
           รูปแบบที่ขอแก้ไข / AMENDMENT TYPE
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {(
             [
-              { id: 'recommit', title: 'ต่ออายุสมาชิก (Recommit)', sub: 'ลิงก์ราคาตามแพ็กเกจอัตโนมัติ' },
+              { id: 'recommit', title: 'ต่ออายุสมาชิก (Recommit)', sub: 'ครบทุกประเภท รวม PT + ผ่อนชำระ' },
               { id: 'freeze', title: 'พักสมาชิก (Freeze)', sub: 'ระบุจำนวนวัน หรือ เดือน + ยืดวันหมดอายุ' },
-              { id: 'upgrade', title: 'ยกระดับสถานภาพ (Upgrade)', sub: 'กรอกยอดส่วนต่างเอง' },
-              { id: 'change_plan', title: 'เปลี่ยนประเภท (Change Plan)', sub: 'เปลี่ยนแพ็กเกจสมาชิก' },
+              { id: 'upgrade', title: 'ยกระดับสถานภาพ (Upgrade)', sub: 'ระบุจำนวนเดือน (300 ฿/เดือน + VAT)' },
               { id: 'other', title: 'อื่นๆ (Other)', sub: 'ระบุรายละเอียดเพิ่มเติม' },
             ] as const
           ).map((t) => (
@@ -392,33 +457,47 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           ))}
         </div>
 
-        {/* Recommit / Upgrade / Change Plan */}
-        {(amendmentType === 'recommit' ||
-          amendmentType === 'upgrade' ||
-          amendmentType === 'change_plan') && (
+        {/* 1. RECOMMIT (ALL PLANS INCLUDING PT) */}
+        {amendmentType === 'recommit' && (
           <div className="space-y-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  ประเภทสมาชิกใหม่ / Plan
+                  ประเภทสมาชิกที่ต่ออายุ / Plan (ครบทุกประเภท)
                 </label>
                 <select
                   value={newPlanCategory}
-                  onChange={(e) =>
-                    setNewPlanCategory(
-                      e.target.value as 'gym_only' | 'gym_unlimited' | 'full_access_plus_pt' | 'corporate'
-                    )
-                  }
+                  onChange={(e) => setNewPlanCategory(e.target.value as RecommitPlan)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
                 >
-                  <option value="gym_only">Gym Only (990 – 1,190/ด.)</option>
-                  <option value="gym_unlimited">Gym Unlimited (1,290 – 1,490/ด.)</option>
+                  <option value="gym_only">Gym Only (990 – 1,190 ฿/เดือน)</option>
+                  <option value="gym_unlimited">Gym Unlimited (1,290 – 1,490 ฿/เดือน)</option>
                   <option value="full_access_plus_pt">Full Access Plus PT (1/3/6/12M หรือ 10/20 ครั้ง)</option>
-                  <option value="corporate">Corporate</option>
+                  <option value="gym_pass">Class Pass (5 ครั้ง 1,500 ฿ • 10 ครั้ง 2,500 ฿ รวม VAT)</option>
+                  <option value="corporate">Corporate (ไม่ระบุชื่อ 1,500 / ระบุชื่อ 1,100 ฿/คน)</option>
+                  <option value="personal_training">Personal Training (PT — Value / Freedom)</option>
                 </select>
               </div>
 
-              {newPlanCategory === 'full_access_plus_pt' ? (
+              {(newPlanCategory === 'gym_only' || newPlanCategory === 'gym_unlimited') && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    ระยะเวลา / Duration
+                  </label>
+                  <select
+                    value={newDurationMonths}
+                    onChange={(e) => setNewDurationMonths(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  >
+                    <option value={1}>1 เดือน / 1 Month</option>
+                    <option value={3}>3 เดือน / 3 Months</option>
+                    <option value={6}>6 เดือน / 6 Months</option>
+                    <option value={12}>12 เดือน / 1 Year</option>
+                  </select>
+                </div>
+              )}
+
+              {newPlanCategory === 'full_access_plus_pt' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     เลือกแพ็กเกจ Full Access Plus PT
@@ -435,21 +514,93 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
                     ))}
                   </select>
                 </div>
-              ) : (
+              )}
+
+              {newPlanCategory === 'gym_pass' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    ระยะเวลา / Duration
+                    จำนวนครั้ง Class Pass (รวม VAT 7% แล้ว)
                   </label>
                   <select
-                    value={newDurationMonths}
-                    onChange={(e) => setNewDurationMonths(Number(e.target.value))}
+                    value={passSessions}
+                    onChange={(e) => setPassSessions(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
                   >
-                    <option value={1}>1 เดือน / 1 Month</option>
-                    <option value={3}>3 เดือน / 3 Months</option>
-                    <option value={6}>6 เดือน / 6 Months</option>
-                    <option value={12}>12 เดือน / 1 Year</option>
+                    <option value={5}>5 ครั้ง — 1,500 บาท (รวม VAT)</option>
+                    <option value={10}>10 ครั้ง — 2,500 บาท (รวม VAT)</option>
                   </select>
+                </div>
+              )}
+
+              {newPlanCategory === 'corporate' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">ประเภท Corporate</label>
+                    <select
+                      value={corporatePlanId}
+                      onChange={(e) => setCorporatePlanId(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm"
+                    >
+                      {CORPORATE_PLANS.map((cp) => (
+                        <option key={cp.id} value={cp.id}>
+                          {cp.label} ({cp.ratePerPerson.toLocaleString()}/คน)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวนคน</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={corporateCountInput}
+                      onChange={(e) =>
+                        setCorporateCountInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {newPlanCategory === 'personal_training' && (
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">ระดับโค้ช</label>
+                    <select
+                      value={ptCoachTier}
+                      onChange={(e) => setPtCoachTier(e.target.value as CoachTier)}
+                      className="w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                      <option value="personal_trainer">Personal Trainer</option>
+                      <option value="master_coach">Master Coach</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">แพ็กเกจ</label>
+                    <select
+                      value={ptGroup}
+                      onChange={(e) => setPtGroup(e.target.value as 'value' | 'freedom')}
+                      className="w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                      <option value="value">Value</option>
+                      <option value="freedom">Freedom</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวนครั้ง</label>
+                    <select
+                      value={ptSessions}
+                      onChange={(e) => setPtSessions(Number(e.target.value))}
+                      className="w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold"
+                    >
+                      {[10, 20, 30, 50].map((s) => (
+                        <option key={s} value={s}>
+                          {s} ครั้ง
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
             </div>
@@ -471,7 +622,66 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           </div>
         )}
 
-        {/* Freeze with Custom Days OR Months */}
+        {/* 2. UPGRADE (Months × 300 Baht + VAT 7%, auto-calculated New Expiry) */}
+        {amendmentType === 'upgrade' && (
+          <div className="space-y-4 p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  จำนวนเดือนที่ Upgrade (เดือนละ 300 ฿ + VAT 7%)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={upgradeMonthsInput}
+                  onChange={(e) =>
+                    setUpgradeMonthsInput(e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                  placeholder="พิมพ์จำนวนเดือน เช่น 3"
+                  className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm font-bold text-amber-900"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {[1, 2, 3, 6, 12].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setUpgradeMonthsInput(String(m))}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold border cursor-pointer ${
+                        upgradeMonthsInput === String(m)
+                          ? 'bg-amber-600 border-amber-600 text-white'
+                          : 'bg-white border-amber-200 text-amber-900 hover:bg-amber-100'
+                      }`}
+                    >
+                      {m} เดือน
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  วันที่มีผล (พ.ศ.) / Effective Date
+                </label>
+                <ThaiDatePicker value={effectiveDate} onChange={setEffectiveDate} minYearBE={2567} maxYearBE={2575} />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  วันหมดอายุใหม่ (คำนวณอัตโนมัติ) / New Expiry
+                </label>
+                <ThaiDatePicker value={newEndDate} onChange={setNewEndDate} minYearBE={2567} maxYearBE={2576} />
+              </div>
+            </div>
+
+            <div className="text-xs text-amber-900 bg-white rounded-lg px-3 py-2 border border-amber-200">
+              คำนวณอัตโนมัติ: <strong>{upgradeMonths} เดือน × 300 ฿</strong> ={' '}
+              <strong className="font-mono">{(upgradeMonths * 300).toLocaleString()} ฿</strong> + VAT 7% ={' '}
+              <strong className="font-mono text-[#EF5B2B]">{formatBaht(totalAmount)} ฿</strong>
+            </div>
+          </div>
+        )}
+
+        {/* 3. FREEZE (Custom Days OR Months) */}
         {amendmentType === 'freeze' && (
           <div className="space-y-4 p-4 rounded-xl bg-sky-50/70 border border-sky-200">
             <div className="flex flex-wrap items-center gap-3">
@@ -507,15 +717,31 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
                     จำนวนวันที่หยุดพัก (วัน) / Freeze Days
                   </label>
                   <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={freezeDays}
-                    onChange={(e) => setFreezeDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    type="text"
+                    inputMode="numeric"
+                    value={freezeDaysInput}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setFreezeDaysInput(digits);
+                    }}
+                    placeholder="พิมพ์จำนวนวัน เช่น 20"
                     className="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm font-bold text-sky-900"
                   />
-                  <div className="text-[11px] text-sky-700 mt-1">
-                    เช่น ไปต่างประเทศ 20 วัน (จ่ายค่าหยุดพัก 1 เดือน = 200 + VAT)
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {[7, 15, 20, 30].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setFreezeDaysInput(String(d))}
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold border cursor-pointer ${
+                          freezeDaysInput === String(d)
+                            ? 'bg-sky-600 border-sky-600 text-white'
+                            : 'bg-white border-sky-200 text-sky-800 hover:bg-sky-100'
+                        }`}
+                      >
+                        {d} วัน
+                      </button>
+                    ))}
                   </div>
                 </div>
               ) : (
@@ -544,7 +770,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
 
               <div>
                 <label className="block text-xs font-semibold text-sky-900 mb-1">
-                  วันกลับมาเริ่มใช้งาน (พ.ศ.) / Freeze End
+                  วันกลับมาเริ่มใช้งาน (พ.ศ.) / Resume Date
                 </label>
                 <ThaiDatePicker value={freezeEndDate} onChange={setFreezeEndDate} minYearBE={2567} maxYearBE={2576} />
               </div>
@@ -567,69 +793,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           </div>
         )}
 
-        {amendmentType === 'payment_update' && (
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Card Type</label>
-              <select
-                value={cardBrand}
-                onChange={(e) => setCardBrand(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              >
-                <option value="">-- Select --</option>
-                <option value="VISA">VISA</option>
-                <option value="Master">MasterCard</option>
-                <option value="AMEX">AMEX</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อผู้ถือบัตร</label>
-              <input
-                type="text"
-                value={cardholderName}
-                onChange={(e) => setCardholderName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Last 4 Digits</label>
-              <input
-                type="text"
-                maxLength={4}
-                value={cardLast4}
-                onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="1234"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Expiry (MM/YY)</label>
-              <input
-                type="text"
-                maxLength={5}
-                value={cardExpiry}
-                onChange={(e) => setCardExpiry(e.target.value)}
-                placeholder="MM/YY"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                ยอดหักต่อเดือน (รวม VAT)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={monthlyChargeAmount}
-                onChange={(e) => setMonthlyChargeAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Fee & VAT row — auto-linked and editable */}
+        {/* Recommit Installments */}
         {amendmentType === 'recommit' && allowedInstallments.length > 1 && (
           <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -637,7 +801,9 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
                 รูปแบบการชำระเงิน / เลือกผ่อนชำระต่ออายุ (Installment)
               </div>
               <div className="text-[11px] text-indigo-700">
-                3 เดือน ผ่อนได้ 2 งวด • 6 เดือน ผ่อนได้ 3 งวด • 12 เดือน ผ่อนได้ 6 งวด
+                {newPlanCategory === 'personal_training'
+                  ? 'PT 20 ชม. ผ่อน 2 งวด • 30 ชม. ผ่อน 3 งวด • 50 ชม. ผ่อน 4 งวด'
+                  : '3 เดือน ผ่อนได้ 2 งวด • 6 เดือน ผ่อนได้ 3 งวด • 12 เดือน ผ่อนได้ 6 งวด'}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -664,17 +830,18 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
           </div>
         )}
 
+        {/* Fee & VAT row — auto-linked and editable */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              ค่าบริการก่อน VAT (บาท — แก้ไขได้)
+              {priceIncludesVat ? 'ราคารวม VAT (แก้ไขได้)' : 'ค่าบริการก่อน VAT (บาท — แก้ไขได้)'}
             </label>
             <input
               type="number"
               step="0.01"
               value={feeBeforeVat}
               onChange={(e) => setFeeBeforeVat(e.target.value)}
-              placeholder={amendmentType === 'upgrade' ? 'กรอกส่วนต่างอัปเกรด' : '0.00'}
+              placeholder="0.00"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
             />
           </div>
@@ -719,7 +886,9 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
               <label className="text-xs font-semibold text-slate-600">
                 รายละเอียดที่ขอแก้ไขเปลี่ยนแปลง / Amendment Details
               </label>
-              {(amendmentType === 'freeze' || amendmentType === 'recommit') && (
+              {(amendmentType === 'freeze' ||
+                amendmentType === 'recommit' ||
+                amendmentType === 'upgrade') && (
                 <button
                   type="button"
                   onClick={autoFillDetails}
@@ -733,7 +902,7 @@ export const AmendmentForm: React.FC<Props> = ({ role, preselectMemberId, onSave
               rows={4}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              placeholder="ระบุรายละเอียดการต่ออายุ, พักสมาชิก, ค่าบริการ, วันหมดอายุใหม่..."
+              placeholder="ระบุรายละเอียดการต่ออายุ, พักสมาชิก, อัปเกรด, ค่าบริการ, วันหมดอายุใหม่..."
               className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>

@@ -187,14 +187,23 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
                       )}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onPrint('membership', ms.id)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
-                    title="พิมพ์ PDF"
-                  >
-                    <Printer className="w-4 h-4" />
-                  </button>
+                  {ms.approval_status === 'pending_approval' ? (
+                    <span
+                      title="รออนุมัติจาก Manager ก่อนพิมพ์ PDF"
+                      className="p-1.5 rounded-lg text-slate-300 cursor-not-allowed shrink-0"
+                    >
+                      <Clock className="w-4 h-4" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onPrint('membership', ms.id)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                      title="พิมพ์ PDF"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -218,14 +227,23 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
                       {formatThaiDate(a.signed_date, true)}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onPrint('amendment', a.id)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
-                    title="พิมพ์ PDF"
-                  >
-                    <Printer className="w-4 h-4" />
-                  </button>
+                  {a.approval_status === 'pending_approval' ? (
+                    <span
+                      title="รออนุมัติจาก Manager ก่อนพิมพ์ PDF"
+                      className="p-1.5 rounded-lg text-slate-300 cursor-not-allowed shrink-0"
+                    >
+                      <Clock className="w-4 h-4" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onPrint('amendment', a.id)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                      title="พิมพ์ PDF"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -248,14 +266,23 @@ export const Dashboard: React.FC<Props> = ({ onNavigate, onPrint }) => {
                       {p.package_name} ({p.sessions_total} ครั้ง) • {formatBaht(p.total_price)} ฿
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onPrint('pt', p.id)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
-                    title="พิมพ์ PDF"
-                  >
-                    <Printer className="w-4 h-4" />
-                  </button>
+                  {p.approval_status === 'pending_approval' ? (
+                    <span
+                      title="รออนุมัติจาก Manager ก่อนพิมพ์ PDF"
+                      className="p-1.5 rounded-lg text-slate-300 cursor-not-allowed shrink-0"
+                    >
+                      <Clock className="w-4 h-4" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onPrint('pt', p.id)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                      title="พิมพ์ PDF"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -376,14 +376,20 @@ export const MembersDirectory: React.FC<Props> = ({ onOpenAmendment, onOpenPt, o
                             </button>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => onPrint('membership', ms.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          พิมพ์ PDF
-                        </button>
+                        {ms.approval_status === 'pending_approval' ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                            🔒 รออนุมัติ (ล็อก PDF)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onPrint('membership', ms.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            พิมพ์ PDF
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -412,14 +418,20 @@ export const MembersDirectory: React.FC<Props> = ({ onOpenAmendment, onOpenPt, o
                             วันที่ {formatThaiDate(a.signed_date)} • ยอดชำระ {formatBaht(a.total_amount)} ฿
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onPrint('amendment', a.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          พิมพ์ PDF
-                        </button>
+                        {a.approval_status === 'pending_approval' ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                            🔒 รออนุมัติ (ล็อก PDF)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onPrint('amendment', a.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            พิมพ์ PDF
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -469,14 +481,20 @@ export const MembersDirectory: React.FC<Props> = ({ onOpenAmendment, onOpenPt, o
                               <Plus className="w-3 h-3 text-emerald-900" />
                             </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onPrint('pt', p.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            พิมพ์ PDF
-                          </button>
+                          {p.approval_status === 'pending_approval' ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                              🔒 รออนุมัติ (ล็อก PDF)
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onPrint('pt', p.id)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              พิมพ์ PDF
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

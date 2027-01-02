@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Printer, Save, ShieldAlert, Tag, X } from 'lucide-react';
 import { api } from '../api';
 import {
+  CLASS_PASS_PRICES,
   CONTACT_PREF_OPTIONS,
   CORPORATE_PLANS,
   FREE_PT_MEMBER_OPTIONS,
@@ -11,7 +12,6 @@ import {
   addMonthsIso,
   calcVat,
   formatBaht,
-  formatThaiDate,
   getMembershipInstallmentOptions,
   planLabel,
   todayIso,
@@ -51,10 +51,13 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
   const [durationMonths, setDurationMonths] = useState<number>(3);
   const [passSessionsTotal, setPassSessionsTotal] = useState<number>(5);
   const [fullAccessId, setFullAccessId] = useState<string>('3m');
-  const [corporatePlanId, setCorporatePlanId] = useState<string>('unnamed_10');
+  const [corporatePlanId, setCorporatePlanId] = useState<string>('unnamed');
+  const [corporateCountInput, setCorporateCountInput] = useState<string>('10');
   const [corporateName, setCorporateName] = useState('');
   const [freePtHours, setFreePtHours] = useState<number>(20);
   const [pricePopupOpen, setPricePopupOpen] = useState(false);
+
+  const corporateCount = Math.max(0, parseInt(corporateCountInput, 10) || 0);
 
   // Fees & Installments & Dates
   const [proratedFee, setProratedFee] = useState<string>('');
@@ -138,14 +141,28 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
       if (startDate) setEndDate(addMonthsIso(startDate, opt.freeMonths));
     } else if (planCategory === 'corporate') {
       const cp = CORPORATE_PLANS.find((c) => c.id === corporatePlanId) || CORPORATE_PLANS[0];
+      const count = Math.max(0, parseInt(corporateCountInput, 10) || 0);
+      const totalPerMonth = cp.ratePerPerson * count;
       setDurationMonths(12);
-      setMonthlyFee(String(cp.monthlyRate));
-      setLumpSumFee(String(cp.monthlyRate * 12));
+      setMonthlyFee(String(totalPerMonth));
+      setLumpSumFee(String(totalPerMonth));
       if (startDate) setEndDate(addMonthsIso(startDate, 12));
     } else if (planCategory === 'gym_pass') {
+      const passPrice = CLASS_PASS_PRICES[passSessionsTotal] || 0;
+      setPriceIncludesVat(true);
       setMonthlyFee('');
+      setLumpSumFee(String(passPrice));
     }
-  }, [planCategory, durationMonths, fullAccessId, freePtHours, corporatePlanId, startDate]);
+  }, [
+    planCategory,
+    durationMonths,
+    fullAccessId,
+    freePtHours,
+    corporatePlanId,
+    corporateCountInput,
+    passSessionsTotal,
+    startDate,
+  ]);
 
   // Reset installment count if not allowed for current plan
   const allowedInstallments = getMembershipInstallmentOptions(
@@ -208,9 +225,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
 
   const selectPlanCard = (id: PlanCategory) => {
     setPlanCategory(id);
-    if (id !== 'gym_pass') {
-      setPricePopupOpen(true);
-    }
+    setPricePopupOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -266,7 +281,9 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
           pass_sessions_total: effectivePassTotal,
           corporate_type:
             planCategory === 'corporate'
-              ? CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.label || ''
+              ? `${CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.label || ''} (${corporateCount} คน × ${(
+                  CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.ratePerPerson || 0
+                ).toLocaleString()} ฿)`
               : null,
           corporate_name: planCategory === 'corporate' ? corporateName : null,
           free_pt_hours: planCategory === 'free_pt_member' ? freePtHours : null,
@@ -335,14 +352,20 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => onSaved(savedResult.membershipId)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] transition-colors cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            พิมพ์ใบสมัคร / Print PDF
-          </button>
+          {savedResult.approvalStatus === 'pending_approval' ? (
+            <div className="w-full text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+              🔒 เอกสารอยู่ระหว่างรอ Manager อนุมัติ — จะพิมพ์/Export PDF ได้หลังจาก Manager กด Approve แล้ว
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSaved(savedResult.membershipId)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] transition-colors cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              พิมพ์ใบสมัคร / Print PDF
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -597,8 +620,8 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                   { id: 'gym_unlimited', title: 'Gym Unlimited', sub: '1,290 – 1,490 ฿/เดือน' },
                   { id: 'full_access_plus_pt', title: 'Full Access Plus PT', sub: '1/3/6/12 เดือน หรือ 10/20 ครั้ง' },
                   { id: 'free_pt_member', title: 'ฟรีสมาชิก (ซื้อ PT ครั้งแรก)', sub: '20/30/50 ชม. → ฟรี 2/3/5 เดือน (0 ฿)' },
-                  { id: 'gym_pass', title: 'Gym Pass', sub: 'รายครั้ง 5 หรือ 10 ครั้ง' },
-                  { id: 'corporate', title: 'Corporate (1 ปี)', sub: '11,000 – 15,000 ฿/เดือน' },
+                  { id: 'gym_pass', title: 'Class Pass', sub: '5 ครั้ง 1,500 ฿ • 10 ครั้ง 2,500 ฿ (รวม VAT)' },
+                  { id: 'corporate', title: 'Corporate (1 ปี)', sub: 'ไม่ระบุชื่อ 1,500 • ระบุชื่อ 1,100 ฿/คน' },
                 ] as const
               ).map((p) => (
                 <button
@@ -706,7 +729,7 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
             {planCategory === 'gym_pass' && (
               <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
                 <label className="block text-xs font-bold text-amber-900">
-                  เลือกจำนวนครั้ง / Select Gym Pass Visits
+                  เลือกจำนวนครั้ง Class Pass (ราคารวม VAT 7% แล้ว)
                 </label>
                 <div className="flex gap-3">
                   {[5, 10].map((n) => (
@@ -714,13 +737,20 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                       key={n}
                       type="button"
                       onClick={() => setPassSessionsTotal(n)}
-                      className={`flex-1 py-2.5 rounded-xl font-bold text-sm border-2 transition-all cursor-pointer ${
+                      className={`flex-1 py-2.5 px-2 rounded-xl font-bold text-sm border-2 flex flex-col items-center justify-center transition-all cursor-pointer ${
                         passSessionsTotal === n
                           ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                           : 'border-amber-300 bg-white text-amber-900'
                       }`}
                     >
-                      {n} ครั้ง / {n} Visits
+                      <span>{n} ครั้ง</span>
+                      <span
+                        className={`text-xs font-mono ${
+                          passSessionsTotal === n ? 'text-rose-100' : 'text-amber-700'
+                        }`}
+                      >
+                        {CLASS_PASS_PRICES[n].toLocaleString()} ฿ (รวม VAT)
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -735,26 +765,61 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                       key={cp.id}
                       type="button"
                       onClick={() => setCorporatePlanId(cp.id)}
-                      className={`text-left px-3 py-2 rounded-xl border-2 text-xs font-semibold cursor-pointer ${
+                      className={`text-left px-3 py-2.5 rounded-xl border-2 text-xs font-semibold cursor-pointer ${
                         corporatePlanId === cp.id
                           ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                           : 'border-slate-200 bg-white text-slate-700'
                       }`}
                     >
-                      {cp.label} — {cp.monthlyRate.toLocaleString()} บาท/เดือน (สัญญา 1 ปี)
+                      {cp.label} — คนละ {cp.ratePerPerson.toLocaleString()} บาท + VAT 7%
                     </button>
                   ))}
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    ชื่อองค์กร / Company Name
-                  </label>
-                  <input
-                    type="text"
-                    value={corporateName}
-                    onChange={(e) => setCorporateName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      จำนวนคน / Number of Members (คน)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={corporateCountInput}
+                      onChange={(e) =>
+                        setCorporateCountInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder="เช่น 10"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#EF5B2B]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      ชื่อองค์กร / Company Name
+                    </label>
+                    <input
+                      type="text"
+                      value={corporateName}
+                      onChange={(e) => setCorporateName(e.target.value)}
+                      placeholder="ชื่อบริษัท / องค์กร"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="text-xs text-slate-600 bg-white rounded-lg px-3 py-2 border border-slate-200">
+                  คำนวณอัตโนมัติ: <strong>{corporateCount} คน</strong> ×{' '}
+                  <strong>
+                    {(
+                      CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.ratePerPerson || 0
+                    ).toLocaleString()}{' '}
+                    ฿
+                  </strong>{' '}
+                  ={' '}
+                  <strong className="text-[#EF5B2B] font-mono">
+                    {(
+                      corporateCount *
+                      (CORPORATE_PLANS.find((c) => c.id === corporatePlanId)?.ratePerPerson || 0)
+                    ).toLocaleString()}{' '}
+                    ฿ + VAT 7%
+                  </strong>
                 </div>
               </div>
             )}
@@ -1254,6 +1319,30 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
               </div>
             )}
 
+            {planCategory === 'gym_pass' && (
+              <div className="space-y-2">
+                {[5, 10].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => {
+                      setPassSessionsTotal(n);
+                      setPricePopupOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-amber-200 hover:border-[#EF5B2B] hover:bg-amber-50/40 transition-all cursor-pointer text-left"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">Class Pass — {n} ครั้ง</div>
+                      <div className="text-xs text-slate-500">ราคารวม VAT 7% เรียบร้อยแล้ว</div>
+                    </div>
+                    <div className="font-mono font-bold text-[#EF5B2B] text-base">
+                      {CLASS_PASS_PRICES[n].toLocaleString()}.00 ฿
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {planCategory === 'corporate' && (
               <div className="space-y-2">
                 {CORPORATE_PLANS.map((cp) => (
@@ -1266,9 +1355,12 @@ export const MembershipForm: React.FC<Props> = ({ role, onSaved }) => {
                     }}
                     className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-slate-200 hover:border-[#EF5B2B] transition-all cursor-pointer text-left"
                   >
-                    <div className="font-bold text-slate-900">{cp.label} (สัญญา 1 ปี)</div>
+                    <div>
+                      <div className="font-bold text-slate-900">{cp.label}</div>
+                      <div className="text-xs text-slate-500">ระบุจำนวนคนในหน้าฟอร์มเพื่อคำนวณยอดรวม</div>
+                    </div>
                     <div className="font-mono font-bold text-[#EF5B2B]">
-                      {cp.monthlyRate.toLocaleString()} ฿ / เดือน
+                      {cp.ratePerPerson.toLocaleString()} ฿ / คน + VAT 7%
                     </div>
                   </button>
                 ))}

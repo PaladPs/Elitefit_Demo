@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Gift, Printer, Save, UserPlus, Users, X } from 'lucide-react';
+import { Award, CheckCircle2, Gift, Plus, Printer, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../api';
-import type { CoachTier, Member, UserRole } from '../types';
+import type { CoachTier, Member, PtPackageItem, UserRole } from '../types';
 import {
   PT_PACKAGES,
   PT_PRICE_SHEET,
@@ -48,13 +48,18 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
   const [trainer2Name, setTrainer2Name] = useState('');
   const [trainer2Grading, setTrainer2Grading] = useState('');
 
-  const [packageGroup, setPackageGroup] = useState<'new_member' | 'value' | 'freedom' | 'custom'>(
-    'value'
-  );
-  const [packageName, setPackageName] = useState('VALUE 10');
-  const [sessionsTotal, setSessionsTotal] = useState<number>(10);
-  const [durationDays, setDurationDays] = useState<number>(45);
+  // Multi-package selection!
+  const [selectedPackages, setSelectedPackages] = useState<PtPackageItem[]>([
+    { group: 'value', name: 'VALUE 10', sessions: 10, days: 45, priceBeforeVat: 8500 },
+  ]);
 
+  // Custom package mini-builder
+  const [customName, setCustomName] = useState('');
+  const [customSessions, setCustomSessions] = useState('10');
+  const [customDays, setCustomDays] = useState('45');
+  const [customPrice, setCustomPrice] = useState('');
+
+  const [durationDays, setDurationDays] = useState<number>(45);
   const [purchaseDate, setPurchaseDate] = useState(todayIso());
   const [expiryDate, setExpiryDate] = useState(addDaysIso(todayIso(), 45));
 
@@ -94,33 +99,57 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
       .catch(() => {});
   }, []);
 
+  // Re-price Value/Freedom items whenever Coach Tier switches
+  useEffect(() => {
+    setTrainer1Grading(coachTier === 'master_coach' ? 'Master Coach' : 'Personal Trainer');
+    setSelectedPackages((prev) =>
+      prev.map((item) => {
+        if (item.group === 'value') {
+          const p = PT_PRICE_SHEET[coachTier].value[item.sessions];
+          return p !== undefined ? { ...item, priceBeforeVat: p } : item;
+        }
+        if (item.group === 'freedom') {
+          const p = PT_PRICE_SHEET[coachTier].freedom[item.sessions];
+          return p !== undefined ? { ...item, priceBeforeVat: p } : item;
+        }
+        return item;
+      })
+    );
+  }, [coachTier]);
+
+  // Derived totals from selectedPackages
+  const sessionsTotal = selectedPackages.reduce((acc, p) => acc + p.sessions, 0);
+  const computedDays = selectedPackages.reduce((acc, p) => acc + p.days, 0);
+  const computedPrice = selectedPackages.reduce((acc, p) => acc + p.priceBeforeVat, 0);
+  const combinedPackageName = selectedPackages.map((p) => p.name).join(' + ');
+
+  // Sync durationDays and priceBeforeVat whenever selectedPackages changes
+  useEffect(() => {
+    if (computedDays > 0) setDurationDays(computedDays);
+    setPriceBeforeVat(String(computedPrice));
+  }, [computedDays, computedPrice]);
+
   useEffect(() => {
     if (purchaseDate && durationDays > 0) {
       setExpiryDate(addDaysIso(purchaseDate, durationDays));
     }
   }, [purchaseDate, durationDays]);
 
-  // Auto-link official PT price whenever coachTier, packageGroup, packageName, or sessionsTotal changes
-  useEffect(() => {
-    setTrainer1Grading(coachTier === 'master_coach' ? 'Master Coach' : 'Personal Trainer');
-    if (packageGroup === 'new_member') {
-      const p = PT_PRICE_SHEET.new_member[packageName];
-      if (p !== undefined) setPriceBeforeVat(String(p));
-    } else if (packageGroup === 'value') {
-      const p = PT_PRICE_SHEET[coachTier].value[sessionsTotal];
-      if (p !== undefined) setPriceBeforeVat(String(p));
-    } else if (packageGroup === 'freedom') {
-      const p = PT_PRICE_SHEET[coachTier].freedom[sessionsTotal];
-      if (p !== undefined) setPriceBeforeVat(String(p));
-    }
-  }, [coachTier, packageGroup, packageName, sessionsTotal]);
+  // Determine main PT hours for installments & free Gym Unlimited (uses largest value/freedom/custom item, or total)
+  const mainPtSessions = Math.max(
+    0,
+    ...selectedPackages
+      .filter((p) => p.group !== 'new_member')
+      .map((p) => p.sessions)
+  );
+  const eligibleHours = mainPtSessions > 0 ? mainPtSessions : sessionsTotal;
 
-  const allowedInstallments = getPtInstallmentOptions(sessionsTotal);
+  const allowedInstallments = getPtInstallmentOptions(eligibleHours);
   useEffect(() => {
     if (!allowedInstallments.includes(installmentCount)) {
       setInstallmentCount(1);
     }
-  }, [sessionsTotal]);
+  }, [eligibleHours]);
 
   const priceNum = parseFloat(priceBeforeVat) || 0;
   const { vat: vatAmount, total: totalPrice } = calcVat(priceNum);
@@ -134,18 +163,62 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
     }
   }, [installmentCount, totalPrice]);
 
-  const selectPreset = (
+  const togglePreset = (
     group: 'new_member' | 'value' | 'freedom',
     pkg: { name: string; sessions: number; days: number }
   ) => {
-    setPackageGroup(group);
-    setPackageName(pkg.name);
-    setSessionsTotal(pkg.sessions);
-    setDurationDays(pkg.days);
+    setSelectedPackages((prev) => {
+      const exists = prev.some((x) => x.group === group && x.name === pkg.name);
+      if (exists) {
+        return prev.filter((x) => !(x.group === group && x.name === pkg.name));
+      }
+      const price =
+        group === 'new_member'
+          ? PT_PRICE_SHEET.new_member[pkg.name] || 0
+          : group === 'value'
+          ? PT_PRICE_SHEET[coachTier].value[pkg.sessions] || 0
+          : PT_PRICE_SHEET[coachTier].freedom[pkg.sessions] || 0;
+
+      // VALUE & FREEDOM packages are single-select (replace any previous value/freedom choice),
+      // while New Member (Health Check / PT Start Up) can still be combined alongside them!
+      const base =
+        group === 'value' || group === 'freedom'
+          ? prev.filter((x) => x.group !== 'value' && x.group !== 'freedom')
+          : prev;
+
+      return [
+        ...base,
+        {
+          group,
+          name: pkg.name,
+          sessions: pkg.sessions,
+          days: pkg.days,
+          priceBeforeVat: price,
+        },
+      ];
+    });
+  };
+
+  const addCustomPackage = () => {
+    const s = parseInt(customSessions, 10) || 0;
+    const d = parseInt(customDays, 10) || 30;
+    const p = parseFloat(customPrice) || 0;
+    if (s <= 0) return;
+    const label = customName.trim() || `CUSTOM ${s} ชม.`;
+    setSelectedPackages((prev) => [
+      ...prev,
+      { group: 'custom', name: label, sessions: s, days: d, priceBeforeVat: p },
+    ]);
+    setCustomName('');
+    setCustomPrice('');
+  };
+
+  const removePackageAt = (idx: number) => {
+    setSelectedPackages((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const autoFreeMonths =
-    sessionsTotal >= 50 ? 5 : sessionsTotal >= 30 ? 3 : sessionsTotal >= 20 ? 2 : 0;
+    eligibleHours >= 50 ? 5 : eligibleHours >= 30 ? 3 : eligibleHours >= 20 ? 2 : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,8 +231,14 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
       setError('กรุณากรอกชื่อและนามสกุลลูกค้าใหม่ / Please enter first and last name');
       return;
     }
+    if (selectedPackages.length === 0) {
+      setError('กรุณาเลือกแพ็กเกจอย่างน้อย 1 รายการ / Please select at least one package');
+      return;
+    }
 
     const approvalStatus = role === 'manager' && managerSignature ? 'approved' : 'pending_approval';
+    const primaryGroup =
+      selectedPackages.length === 1 ? selectedPackages[0].group : 'custom';
 
     setSaving(true);
     try {
@@ -170,8 +249,9 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
         trainer1_grading: trainer1Grading,
         trainer2_name: trainer2Name,
         trainer2_grading: trainer2Grading,
-        package_group: packageGroup,
-        package_name: packageName,
+        package_group: primaryGroup,
+        package_name: combinedPackageName,
+        packages: selectedPackages,
         sessions_total: sessionsTotal,
         duration_days: durationDays,
         purchase_date: purchaseDate,
@@ -255,23 +335,31 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => onSaved(savedRes.id)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            พิมพ์สัญญา PT / Print PT PDF
-          </button>
-          {savedRes.membershipId && onPrintMembership && (
-            <button
-              type="button"
-              onClick={() => onPrintMembership(savedRes.membershipId!)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              พิมพ์ใบสมัครฟรีสมาชิก (0 ฿)
-            </button>
+          {savedRes.approvalStatus === 'pending_approval' ? (
+            <div className="w-full text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+              🔒 เอกสารอยู่ระหว่างรอ Manager อนุมัติ — จะพิมพ์/Export PDF ได้หลังจาก Manager กด Approve แล้ว
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onSaved(savedRes.id)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EF5B2B] text-white font-semibold text-sm hover:bg-[#D94B1F] cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                พิมพ์สัญญา PT / Print PT PDF
+              </button>
+              {savedRes.membershipId && onPrintMembership && (
+                <button
+                  type="button"
+                  onClick={() => onPrintMembership(savedRes.membershipId!)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  พิมพ์ใบสมัครฟรีสมาชิก (0 ฿)
+                </button>
+              )}
+            </>
           )}
           <button
             type="button"
@@ -465,7 +553,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
                       แถมฟรีสมาชิก Gym Unlimited {autoFreeMonths} เดือน (ราคา 0 บาท) อัตโนมัติ!
                     </div>
                     <div className="text-emerald-800 mt-0.5">
-                      สำหรับลูกค้าใหม่ซื้อ PT {sessionsTotal} ชั่วโมงครั้งแรก (20 ชม. = 2 เดือน • 30 ชม. = 3 เดือน • 50 ชม. = 5 เดือน)
+                      สำหรับลูกค้าใหม่ซื้อ PT {eligibleHours} ชั่วโมงครั้งแรก (20 ชม. = 2 เดือน • 30 ชม. = 3 เดือน • 50 ชม. = 5 เดือน)
                     </div>
                   </div>
                 </label>
@@ -519,11 +607,11 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
         </div>
       </div>
 
-      {/* Package Selector */}
+      {/* Multi-Package Selector */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="bg-[#EF5B2B] text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
           <span>
-            โปรแกรมของคุณคือ / SELECT PT PACKAGE ({coachTier === 'master_coach' ? 'MASTER COACH' : 'PERSONAL TRAINER'})
+            เลือกแพ็กเกจ (เลือกได้หลายแพ็กพร้อมกันในสัญญาเดียว) — {coachTier === 'master_coach' ? 'MASTER COACH' : 'PERSONAL TRAINER'}
           </span>
           <div className="flex gap-1.5">
             <button
@@ -551,17 +639,19 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
           {/* New Member */}
           <div className="rounded-xl border border-slate-200 overflow-hidden">
             <div className="bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#EF5B2B] border-b border-slate-200">
-              สมาชิกใหม่ / New Member
+              สมาชิกใหม่ / New Member (คลิกเพิ่ม/เอาออก)
             </div>
             <div className="p-2.5 space-y-2">
               {PT_PACKAGES.new_member.map((pkg) => {
-                const active = packageGroup === 'new_member' && packageName === pkg.name;
+                const active = selectedPackages.some(
+                  (x) => x.group === 'new_member' && x.name === pkg.name
+                );
                 const price = PT_PRICE_SHEET.new_member[pkg.name];
                 return (
                   <button
                     key={pkg.name}
                     type="button"
-                    onClick={() => selectPreset('new_member', pkg)}
+                    onClick={() => togglePreset('new_member', pkg)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all ${
                       active
                         ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
@@ -569,6 +659,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
                     }`}
                   >
                     <span>
+                      {active ? '✓ ' : '+ '}
                       {pkg.name} ({pkg.sessions} ครั้ง / {pkg.days} วัน)
                     </span>
                     <span className="font-mono font-bold">{price.toLocaleString()} ฿</span>
@@ -585,20 +676,25 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
             </div>
             <div className="p-2.5 grid grid-cols-2 gap-2">
               {PT_PACKAGES.value.map((pkg) => {
-                const active = packageGroup === 'value' && packageName === pkg.name;
+                const active = selectedPackages.some(
+                  (x) => x.group === 'value' && x.name === pkg.name
+                );
                 const price = PT_PRICE_SHEET[coachTier].value[pkg.sessions];
                 return (
                   <button
                     key={pkg.name}
                     type="button"
-                    onClick={() => selectPreset('value', pkg)}
+                    onClick={() => togglePreset('value', pkg)}
                     className={`px-3 py-2.5 rounded-lg border text-center cursor-pointer transition-all ${
                       active
                         ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="font-bold text-sm">{pkg.sessions} ครั้ง</div>
+                    <div className="font-bold text-sm">
+                      {active ? '✓ ' : ''}
+                      {pkg.sessions} ครั้ง
+                    </div>
                     <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#EF5B2B] font-semibold'}`}>
                       {price.toLocaleString()} ฿
                     </div>
@@ -618,20 +714,25 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
             </div>
             <div className="p-2.5 grid grid-cols-2 gap-2">
               {PT_PACKAGES.freedom.map((pkg) => {
-                const active = packageGroup === 'freedom' && packageName === pkg.name;
+                const active = selectedPackages.some(
+                  (x) => x.group === 'freedom' && x.name === pkg.name
+                );
                 const price = PT_PRICE_SHEET[coachTier].freedom[pkg.sessions];
                 return (
                   <button
                     key={pkg.name}
                     type="button"
-                    onClick={() => selectPreset('freedom', pkg)}
+                    onClick={() => togglePreset('freedom', pkg)}
                     className={`px-3 py-2.5 rounded-lg border text-center cursor-pointer transition-all ${
                       active
                         ? 'border-[#EF5B2B] bg-[#EF5B2B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="font-bold text-sm">{pkg.sessions} ครั้ง</div>
+                    <div className="font-bold text-sm">
+                      {active ? '✓ ' : ''}
+                      {pkg.sessions} ครั้ง
+                    </div>
                     <div className={`text-[11px] font-mono ${active ? 'text-rose-100' : 'text-[#EF5B2B] font-semibold'}`}>
                       {price.toLocaleString()} ฿
                     </div>
@@ -645,60 +746,136 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
           </div>
         </div>
 
-        {/* Custom Hours / Sessions + Promo Note */}
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-          <div className="md:col-span-4">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              ชื่อแพ็กเกจ / Package Name
-            </label>
-            <input
-              type="text"
-              value={packageName}
-              onChange={(e) => {
-                setPackageGroup('custom');
-                setPackageName(e.target.value);
-              }}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
-            />
+        {/* Selected Packages Cart Summary */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-slate-700">
+              รายการแพ็กเกจที่เลือกในสัญญานี้ ({selectedPackages.length} รายการ)
+            </div>
+            <div className="text-xs font-bold text-[#EF5B2B]">
+              รวม {sessionsTotal} ครั้ง • ระยะเวลา {durationDays} วัน • ก่อน VAT {formatBaht(computedPrice)} ฿
+            </div>
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              จำนวนครั้ง/ชม.
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={sessionsTotal}
-              onChange={(e) => {
-                setPackageGroup('custom');
-                setSessionsTotal(Math.max(1, parseInt(e.target.value, 10) || 1));
-              }}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-center"
-            />
+
+          {selectedPackages.length === 0 ? (
+            <div className="text-xs text-slate-400 text-center py-3 bg-white rounded-lg border border-dashed border-slate-300">
+              ยังไม่ได้เลือกแพ็กเกจ — คลิกเลือกแพ็กเกจด้านบนได้หลายรายการพร้อมกัน
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {selectedPackages.map((item, idx) => (
+                <div
+                  key={`${item.group}-${item.name}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                >
+                  <div className="font-bold text-slate-800">
+                    {idx + 1}. {item.name}
+                    <span className="ml-2 font-normal text-slate-500">
+                      ({item.sessions} ครั้ง / {item.days} วัน)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono font-semibold text-slate-800">
+                      {formatBaht(item.priceBeforeVat)} ฿
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removePackageAt(idx)}
+                      className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      title="ลบรายการนี้"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add Custom Package Row */}
+          <div className="pt-2 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+            <div className="col-span-2 sm:col-span-4">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                เพิ่มแพ็กเกจกำหนดเอง (ถ้ามี)
+              </label>
+              <input
+                type="text"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="ชื่อแพ็กเกจ เช่น Promo 15 ชม."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">ครั้ง/ชม.</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={customSessions}
+                onChange={(e) => setCustomSessions(e.target.value.replace(/\D/g, ''))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-center"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">วัน</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={customDays}
+                onChange={(e) => setCustomDays(e.target.value.replace(/\D/g, ''))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-center"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">ราคาก่อน VAT</label>
+              <input
+                type="number"
+                value={customPrice}
+                onChange={(e) => setCustomPrice(e.target.value)}
+                placeholder="0"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-2">
+              <button
+                type="button"
+                onClick={addCustomPackage}
+                className="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                เพิ่ม
+              </button>
+            </div>
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              ระยะเวลา (วัน)
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={durationDays}
-              onChange={(e) => setDurationDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-center"
-            />
-          </div>
-          <div className="md:col-span-4">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              โน้ต / โปรโมชั่น (เช่น แถมเพิ่ม 2 ชม.)
-            </label>
-            <input
-              type="text"
-              value={promoNote}
-              onChange={(e) => setPromoNote(e.target.value)}
-              placeholder="ระบุโน้ตโปรโมชั่น หรือชั่วโมงแถมพิเศษ..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-            />
+
+          {/* Editable Total Duration + Promo Note */}
+          <div className="pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                ระยะเวลารวม (วัน — แก้ไขได้)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={String(durationDays)}
+                onChange={(e) =>
+                  setDurationDays(Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0))
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-center"
+              />
+            </div>
+            <div className="sm:col-span-9">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                โน้ต / โปรโมชั่น (เช่น แถมเพิ่ม 2 ชม.)
+              </label>
+              <input
+                type="text"
+                value={promoNote}
+                onChange={(e) => setPromoNote(e.target.value)}
+                placeholder="ระบุโน้ตโปรโมชั่น หรือชั่วโมงแถมพิเศษ..."
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+            </div>
           </div>
         </div>
 
@@ -707,7 +884,7 @@ export const PtForm: React.FC<Props> = ({ role, preselectMemberId, onSaved, onPr
           <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-xs font-bold text-indigo-900">
-                สิทธิ์การผ่อนชำระแพ็กเกจ PT ({sessionsTotal} ชั่วโมง)
+                สิทธิ์การผ่อนชำระแพ็กเกจ PT ({eligibleHours} ชั่วโมง)
               </div>
               <div className="text-[11px] text-indigo-700">
                 20 ชม. ผ่อนได้ 2 งวด • 30 ชม. ผ่อนได้ 3 งวด • 50 ชม. ผ่อนได้ 4 งวด

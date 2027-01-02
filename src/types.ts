@@ -125,6 +125,14 @@ export interface Amendment {
   mobile?: string;
 }
 
+export interface PtPackageItem {
+  group: 'new_member' | 'value' | 'freedom' | 'custom';
+  name: string;
+  sessions: number;
+  days: number;
+  priceBeforeVat: number;
+}
+
 export interface PtAgreement {
   id: number;
   agreement_no: string;
@@ -136,6 +144,7 @@ export interface PtAgreement {
   trainer2_grading: string | null;
   package_group: 'new_member' | 'value' | 'freedom' | 'custom';
   package_name: string;
+  packages?: PtPackageItem[];
   sessions_total: number;
   sessions_used: number;
   duration_days: number;
@@ -196,9 +205,14 @@ export const FULL_ACCESS_PT_OPTIONS: FullAccessOption[] = [
   { id: '20t', label: '20 ครั้ง (20 Times)', months: null, times: 20, priceBeforeVat: 5500, maxInstallments: 1 },
 ];
 
+export const CLASS_PASS_PRICES: Record<number, number> = {
+  5: 1500, // รวม VAT 7% แล้ว
+  10: 2500, // รวม VAT 7% แล้ว
+};
+
 export const CORPORATE_PLANS = [
-  { id: 'unnamed_10', label: 'Corporate 10 ใบ (ไม่ระบุชื่อ)', monthlyRate: 15000, months: 12 },
-  { id: 'named_10', label: 'Corporate 10 ใบ (ระบุชื่อ)', monthlyRate: 11000, months: 12 },
+  { id: 'unnamed', label: 'Corporate แบบไม่ระบุชื่อ', ratePerPerson: 1500, months: 12 },
+  { id: 'named', label: 'Corporate แบบระบุชื่อ', ratePerPerson: 1100, months: 12 },
 ];
 
 export const FREE_PT_MEMBER_OPTIONS = [
@@ -303,7 +317,7 @@ export function planLabel(plan?: string | null): string {
     case 'full_access_plus_pt':
       return 'Full Access Plus PT';
     case 'gym_pass':
-      return 'Gym Pass (รายครั้ง)';
+      return 'Class Pass (รายครั้ง)';
     case 'corporate':
       return 'Corporate';
     case 'free_pt_member':
@@ -340,20 +354,36 @@ export function formatThaiDate(iso?: string | null, shortYear = false): string {
   return `${d}/${m}/${yrStr}`;
 }
 
+function toLocalIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseIsoLocal(isoDate: string): Date | null {
+  if (!isoDate || isoDate.length < 10) return null;
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map((n) => parseInt(n, 10));
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
 export function addMonthsIso(isoDate: string, months: number): string {
-  if (!isoDate) return '';
-  const d = new Date(isoDate + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return '';
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+  const d = parseIsoLocal(isoDate);
+  if (!d) return '';
+  const targetMonth = d.getMonth() + months;
+  const day = d.getDate();
+  const res = new Date(d.getFullYear(), targetMonth, 1);
+  const maxDay = new Date(res.getFullYear(), res.getMonth() + 1, 0).getDate();
+  res.setDate(Math.min(day, maxDay));
+  return toLocalIso(res);
 }
 
 export function addDaysIso(isoDate: string, days: number): string {
-  if (!isoDate) return '';
-  const d = new Date(isoDate + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return '';
+  const d = parseIsoLocal(isoDate);
+  if (!d) return '';
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return toLocalIso(d);
 }
 
 export function calcVat(subtotal: number): { vat: number; total: number } {
@@ -370,5 +400,5 @@ export function formatBaht(n?: number | null): string {
 }
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalIso(new Date());
 }

@@ -609,7 +609,10 @@ app.get('/api/pt-agreements/:id', (req, res) => {
   const pt = db.prepare('SELECT * FROM pt_agreements WHERE id = ?').get(req.params.id);
   if (!pt) return res.status(404).json({ error: 'PT Agreement not found' });
   const member = db.prepare('SELECT * FROM members WHERE id = ?').get(pt.member_id);
-  res.json({ ptAgreement: pt, member: hydrateMember(member) });
+  res.json({
+    ptAgreement: { ...pt, packages: safeJsonParse(pt.packages_json, []) },
+    member: hydrateMember(member),
+  });
 });
 
 app.post('/api/pt-agreements', (req, res) => {
@@ -664,11 +667,16 @@ app.post('/api/pt-agreements', (req, res) => {
       if (freeMonths > 0) {
         createdContractNo = getNextContractNo();
         const startIso = p.purchase_date || new Date().toISOString().slice(0, 10);
-        const endDateObj = new Date(startIso + 'T00:00:00');
-        endDateObj.setMonth(endDateObj.getMonth() + freeMonths);
-        const endIso = Number.isNaN(endDateObj.getTime())
-          ? null
-          : endDateObj.toISOString().slice(0, 10);
+        const [sy, sm, sd] = startIso.slice(0, 10).split('-').map((n) => parseInt(n, 10));
+        let endIso = null;
+        if (sy && sm && sd) {
+          const resDate = new Date(sy, sm - 1 + freeMonths, 1);
+          const maxD = new Date(resDate.getFullYear(), resDate.getMonth() + 1, 0).getDate();
+          resDate.setDate(Math.min(sd, maxD));
+          endIso = `${resDate.getFullYear()}-${String(resDate.getMonth() + 1).padStart(2, '0')}-${String(
+            resDate.getDate()
+          ).padStart(2, '0')}`;
+        }
 
         const msRes = db
           .prepare(`
@@ -706,13 +714,13 @@ app.post('/api/pt-agreements', (req, res) => {
       .prepare(`
         INSERT INTO pt_agreements (
           agreement_no, member_id, coach_tier, trainer1_name, trainer1_grading,
-          trainer2_name, trainer2_grading, package_group, package_name,
+          trainer2_name, trainer2_grading, package_group, package_name, packages_json,
           sessions_total, sessions_used, duration_days,
           purchase_date, expiry_date, price_before_vat, vat_amount, total_price,
           installment_count, installment_note, promo_note,
           payment_status, payment_date, consultant, reception_by, manager_name,
           approval_status, member_signature, manager_signature, signed_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         agreementNo,
@@ -724,6 +732,7 @@ app.post('/api/pt-agreements', (req, res) => {
         p.trainer2_grading || null,
         p.package_group || 'custom',
         p.package_name,
+        p.packages ? JSON.stringify(p.packages) : null,
         Number(p.sessions_total),
         0,
         Number(p.duration_days || 30),
