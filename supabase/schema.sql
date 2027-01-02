@@ -156,3 +156,8 @@ alter table public.members enable row level security;
 alter table public.memberships enable row level security;
 alter table public.amendments enable row level security;
 alter table public.pt_agreements enable row level security;
+
+-- Explicit grants for server-side service_role (required on newer Supabase projects)
+grant usage on schema public to service_role;
+grant all on table public.members, public.memberships, public.amendments, public.pt_agreements to service_role;
+grant usage, select on all sequences in schema public to service_role;
